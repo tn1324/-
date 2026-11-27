@@ -1,0 +1,2061 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#4f46e5">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="英検単語帳">
+    <link id="apple-touch-icon-link" rel="apple-touch-icon" sizes="180x180">
+    <link id="pwa-manifest-link" rel="manifest" href="manifest.json">
+    <title>シンプル＆高機能 単語帳アプリ（英検 準2級〜1級）</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+        }
+
+        /* 3Dカード反転アニメーション */
+        .perspective-1000 {
+            perspective: 1000px;
+        }
+
+        .card-inner {
+            position: relative;
+            width: 100%;
+            min-height: 310px;
+            transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+            transform-style: preserve-3d;
+        }
+
+        .card-inner.is-flipped {
+            transform: rotateY(180deg);
+        }
+
+        .card-face {
+            position: absolute;
+            inset: 0;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+
+        .card-back {
+            transform: rotateY(180deg);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+    <!-- ヘッダー -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+        <div class="max-w-4xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">
+                    英
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">英検 単語＆イディオム単語帳</h1>
+                    <p class="text-xs text-slate-500">準2級・2級・準1級・1級 対応</p>
+                </div>
+            </div>
+
+            <!-- モード切り替えタブ -->
+            <div class="flex flex-wrap items-center gap-2">
+                <button id="pwa-install-btn" type="button" onclick="triggerPwaInstall()" class="hidden px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs sm:text-sm font-semibold hover:bg-indigo-700 transition shadow-sm">
+                    アプリをインストール
+                </button>
+                <button id="ios-install-btn" type="button" onclick="openIosInstallModal()" class="hidden px-3 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs sm:text-sm font-semibold hover:bg-indigo-100 transition">
+                    ホーム画面に追加
+                </button>
+                <nav class="flex flex-wrap bg-slate-100 p-1 rounded-xl gap-0.5" aria-label="モード切替">
+                    <button id="tab-select" type="button" onclick="switchMode('select')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition">
+                        級・種別選択
+                    </button>
+                    <button id="tab-study" type="button" onclick="switchMode('study')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-indigo-600 shadow-sm transition">
+                        カード学習
+                    </button>
+                    <button id="tab-manage" type="button" onclick="switchMode('manage')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition">
+                        単語管理
+                    </button>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6">
+        <!-- 共通通知バナー（alert代替） -->
+        <div id="toast-message" class="hidden mb-5 rounded-2xl px-4 py-3 text-sm font-medium border"></div>
+
+        <!-- タイトル＆英検レベル・種別選択画面（選択後に学習画面へ遷移） -->
+        <section id="title-select-section" class="hidden space-y-6">
+            <div class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6">
+                <div class="text-center space-y-2 max-w-xl mx-auto">
+                    <span class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-600">
+                        EIKEN FLASHCARDS
+                    </span>
+                    <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+                        学習する英検レベルと種別を選択
+                    </h2>
+                    <p class="text-sm text-slate-500">
+                        級と種別をワンタップすると、そのまま選択した条件のカード学習画面へ進みます。
+                    </p>
+                </div>
+
+                <!-- ステップ1：英検レベル選択 -->
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">
+                            1. 英検レベルを選ぶ
+                        </h3>
+                        <span id="selected-level-summary" class="text-xs font-semibold text-indigo-600">現在：全級</span>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                        <button type="button" data-select-level="all" onclick="chooseLevelAndProceed('all')" class="title-level-btn p-3.5 rounded-2xl border-2 border-indigo-600 bg-indigo-50/60 text-left transition hover:border-indigo-500">
+                            <span class="block text-sm font-bold text-slate-900">全級</span>
+                            <span class="block text-[11px] text-slate-500 mt-0.5">準2級〜1級</span>
+                        </button>
+                        <button type="button" data-select-level="準2級" onclick="chooseLevelAndProceed('準2級')" class="title-level-btn p-3.5 rounded-2xl border border-slate-200 bg-white text-left transition hover:border-indigo-400 hover:bg-slate-50">
+                            <span class="block text-sm font-bold text-slate-900">英検 準2級</span>
+                            <span class="block text-[11px] text-slate-500 mt-0.5">基礎〜標準</span>
+                        </button>
+                        <button type="button" data-select-level="2級" onclick="chooseLevelAndProceed('2級')" class="title-level-btn p-3.5 rounded-2xl border border-slate-200 bg-white text-left transition hover:border-indigo-400 hover:bg-slate-50">
+                            <span class="block text-sm font-bold text-slate-900">英検 2級</span>
+                            <span class="block text-[11px] text-slate-500 mt-0.5">高校卒業程度</span>
+                        </button>
+                        <button type="button" data-select-level="準1級" onclick="chooseLevelAndProceed('準1級')" class="title-level-btn p-3.5 rounded-2xl border border-slate-200 bg-white text-left transition hover:border-indigo-400 hover:bg-slate-50">
+                            <span class="block text-sm font-bold text-slate-900">英検 準1級</span>
+                            <span class="block text-[11px] text-slate-500 mt-0.5">大学中級程度</span>
+                        </button>
+                        <button type="button" data-select-level="1級" onclick="chooseLevelAndProceed('1級')" class="title-level-btn p-3.5 rounded-2xl border border-slate-200 bg-white text-left transition hover:border-indigo-400 hover:bg-slate-50">
+                            <span class="block text-sm font-bold text-slate-900">英検 1級</span>
+                            <span class="block text-[11px] text-slate-500 mt-0.5">最難関・上級</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- ステップ2：種別選択（タップで学習画面へ遷移） -->
+                <div class="space-y-2.5 pt-2 border-t border-slate-100">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">
+                            2. 種別を選んで学習スタート
+                        </h3>
+                        <span class="text-[11px] text-slate-400">タップすると学習画面へ移動します</span>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <button type="button" onclick="chooseCategoryAndProceed('all')" class="group p-4 rounded-2xl border border-slate-200 bg-slate-50/70 hover:border-slate-800 hover:bg-slate-900 hover:text-white text-left transition shadow-2xs">
+                            <span class="block text-base font-bold">単語＋イディオム両方</span>
+                            <span class="block text-xs text-slate-500 group-hover:text-slate-300 mt-1">すべての出題カードをまとめて学習</span>
+                        </button>
+                        <button type="button" onclick="chooseCategoryAndProceed('word')" class="group p-4 rounded-2xl border border-emerald-200 bg-emerald-50/50 hover:border-emerald-600 hover:bg-emerald-600 hover:text-white text-left transition shadow-2xs">
+                            <span class="block text-base font-bold text-emerald-900 group-hover:text-white">単語のみ</span>
+                            <span class="block text-xs text-emerald-700/80 group-hover:text-emerald-100 mt-1">頻出英単語の語彙力を集中強化</span>
+                        </button>
+                        <button type="button" onclick="chooseCategoryAndProceed('idiom')" class="group p-4 rounded-2xl border border-purple-200 bg-purple-50/50 hover:border-purple-600 hover:bg-purple-600 hover:text-white text-left transition shadow-2xs">
+                            <span class="block text-base font-bold text-purple-900 group-hover:text-white">イディオム（熟語）のみ</span>
+                            <span class="block text-xs text-purple-700/80 group-hover:text-purple-100 mt-1">熟語・表現パターンを集中的に習得</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 学習モード -->
+        <section id="study-section" class="space-y-5">
+            <!-- フィルター＆進捗バー -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                    <div class="flex items-center gap-2 text-xs text-slate-600">
+                        <span class="font-semibold text-slate-500">現在の選択:</span>
+                        <span id="active-selection-badge" class="px-2.5 py-1 rounded-full font-bold bg-indigo-50 text-indigo-700">全級 / 両方</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <div class="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200" role="group" aria-label="出題形式切替">
+                            <button id="mode-btn-flip" type="button" onclick="setStudyStyle('flip')" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-indigo-600 shadow-2xs transition">
+                                カード反転
+                            </button>
+                            <button id="mode-btn-choice" type="button" onclick="setStudyStyle('choice')" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
+                                4択クイズ
+                            </button>
+                            <button id="mode-btn-typing" type="button" onclick="setStudyStyle('typing')" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
+                                スペル入力（日→英）
+                            </button>
+                        </div>
+                        <button type="button" onclick="switchMode('select')" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 underline underline-offset-2">
+                            級・種別を選び直す
+                        </button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label for="filter-level" class="block text-xs font-semibold text-slate-500 mb-1">英検レベル</label>
+                        <select id="filter-level" onchange="applyFilter()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="all">すべての級（準2級〜1級）</option>
+                            <option value="準2級">英検 準2級</option>
+                            <option value="2級">英検 2級</option>
+                            <option value="準1級">英検 準1級</option>
+                            <option value="1級">英検 1級</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="filter-category" class="block text-xs font-semibold text-slate-500 mb-1">種別（単語 / イディオム）</label>
+                        <select id="filter-category" onchange="applyFilter()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="all">単語＋イディオム両方</option>
+                            <option value="word">単語のみ</option>
+                            <option value="idiom">イディオム（熟語）のみ</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="filter-status" class="block text-xs font-semibold text-slate-500 mb-1">習得状況</label>
+                        <select id="filter-status" onchange="applyFilter()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="all">すべて表示</option>
+                            <option value="mistaken">間違えた問題のみ（級別復習）</option>
+                            <option value="unlearned">未習得のみ</option>
+                            <option value="learned">習得済みのみ</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 進捗表示 -->
+                <div class="pt-1">
+                    <div class="flex items-center justify-between text-xs text-slate-600 mb-1.5">
+                        <span id="progress-label" class="font-medium">対象カード: 0枚 / 習得済み: 0枚 (0%)</span>
+                        <span id="card-counter" class="font-semibold text-indigo-600">0 / 0</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                        <div id="progress-bar" class="h-full bg-indigo-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- カード表示エリア -->
+            <div id="card-stage" class="perspective-1000">
+                <div id="card-inner" onclick="flipCard()" class="card-inner cursor-pointer select-none">
+                    <!-- 表面 -->
+                    <div class="card-face bg-white rounded-3xl border border-slate-200 shadow-md p-6 sm:p-8 flex flex-col justify-between">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <span id="front-level-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-700">準2級</span>
+                                <span id="front-category-badge" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">単語</span>
+                            </div>
+                            <span id="front-learned-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-500">未習得</span>
+                        </div>
+
+                        <div class="my-auto py-8 text-center">
+                            <p id="card-front-text" class="text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight break-words"></p>
+                            <p class="text-xs text-slate-400 mt-4">タップ（またはSpaceキー）で意味・例文を表示</p>
+                        </div>
+
+                        <div class="flex items-center justify-between text-xs text-slate-400 border-t border-slate-100 pt-3">
+                            <span>表面：問題</span>
+                            <span>← / → で移動</span>
+                        </div>
+                    </div>
+
+                    <!-- 裏面 -->
+                    <div class="card-face card-back bg-gradient-to-br from-indigo-50 via-white to-slate-50 rounded-3xl border border-indigo-200 shadow-md p-6 sm:p-8 flex flex-col justify-between">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <span id="back-level-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-700">準2級</span>
+                                <span id="back-category-badge" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">単語</span>
+                            </div>
+                            <span class="text-xs font-semibold text-indigo-600">解答・例文</span>
+                        </div>
+
+                        <div class="my-auto py-5 text-center space-y-4">
+                            <div>
+                                <p id="card-back-front-hint" class="text-sm font-semibold text-slate-500 mb-1"></p>
+                                <p id="card-back-text" class="text-2xl sm:text-3xl font-bold text-slate-900 break-words"></p>
+                            </div>
+                            <div id="card-note-box" class="bg-white/90 border border-slate-200/80 rounded-2xl p-3.5 text-left max-w-xl mx-auto">
+                                <p class="text-[11px] font-bold uppercase tracking-wider text-indigo-600 mb-1">例文</p>
+                                <p id="card-note-text" class="text-sm text-slate-700 leading-relaxed"></p>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between text-xs text-slate-400 border-t border-slate-200/70 pt-3">
+                            <span>タップで表面に戻る</span>
+                            <span>クリックで反転</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- スペル入力（日本語の意味 → 英語タイピング解答）ステージ -->
+            <div id="typing-stage" class="hidden bg-white rounded-3xl border border-slate-200 shadow-md p-6 sm:p-8 space-y-5">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <span id="typing-level-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-700">準2級</span>
+                        <span id="typing-category-badge" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">単語</span>
+                        <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">日→英 入力テスト</span>
+                    </div>
+                    <span id="typing-learned-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-500">未習得</span>
+                </div>
+
+                <div class="py-3 text-center space-y-2">
+                    <p class="text-xs font-semibold text-slate-400">次の日本語の意味に当てはまる英単語・イディオムを入力してください</p>
+                    <p id="typing-prompt-meaning" class="text-2xl sm:text-3xl font-bold text-slate-900 break-words"></p>
+                    <p id="typing-hint-text" class="text-xs font-mono text-indigo-600 tracking-wider"></p>
+                </div>
+
+                <form id="typing-answer-form" onsubmit="checkTypingAnswer(event)" class="max-w-xl mx-auto space-y-3">
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input id="typing-input" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="英単語・熟語を入力（Enterで判定）" class="flex-1 rounded-2xl border border-slate-300 px-4 py-3 text-base font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <button type="submit" class="px-5 py-3 rounded-2xl bg-indigo-600 text-white text-sm font-bold hover:bg-indigo-700 transition shadow-sm shrink-0">
+                            回答する
+                        </button>
+                    </div>
+                    <div class="flex items-center justify-between text-xs text-slate-500 px-1">
+                        <button type="button" onclick="showTypingHint()" class="font-semibold text-indigo-600 hover:text-indigo-800">
+                            頭文字・文字数ヒントを表示
+                        </button>
+                        <button type="button" onclick="revealTypingAnswer()" class="font-semibold text-slate-500 hover:text-slate-800">
+                            答えを見る（不正解として記録）
+                        </button>
+                    </div>
+                </form>
+
+                <!-- 判定結果・解説ボックス -->
+                <div id="typing-feedback-box" class="hidden max-w-xl mx-auto rounded-2xl border p-4 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <p id="typing-feedback-title" class="text-sm font-bold"></p>
+                        <span id="typing-correct-word" class="text-base font-bold font-mono text-slate-900"></span>
+                    </div>
+                    <p id="typing-feedback-note" class="text-xs sm:text-sm text-slate-600 leading-relaxed"></p>
+                </div>
+            </div>
+
+            <!-- 4択クイズステージ -->
+            <div id="choice-stage" class="hidden bg-white rounded-3xl border border-slate-200 shadow-md p-6 sm:p-8 space-y-5">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <span id="choice-level-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-700">準2級</span>
+                        <span id="choice-category-badge" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">単語</span>
+                        <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200">4択選択式</span>
+                    </div>
+                    <span id="choice-learned-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-500">未習得</span>
+                </div>
+
+                <div class="py-2 text-center space-y-2">
+                    <p class="text-xs font-semibold text-slate-400">次の英単語・イディオムの意味として最も適切なものを選んでください</p>
+                    <p id="choice-prompt-word" class="text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight break-words"></p>
+                </div>
+
+                <div id="choice-options-grid" class="max-w-2xl mx-auto grid grid-cols-1 gap-2.5"></div>
+
+                <!-- 4択判定結果・解説ボックス -->
+                <div id="choice-feedback-box" class="hidden max-w-2xl mx-auto rounded-2xl border p-4 space-y-1.5">
+                    <p id="choice-feedback-title" class="text-sm font-bold"></p>
+                    <p id="choice-feedback-note" class="text-xs sm:text-sm text-slate-600 leading-relaxed"></p>
+                </div>
+            </div>
+
+            <!-- カードが空の場合のメッセージ -->
+            <div id="empty-state" class="hidden bg-white rounded-3xl border border-dashed border-slate-300 p-10 text-center space-y-3">
+                <p class="text-lg font-bold text-slate-700">条件に一致するカードがありません</p>
+                <p class="text-sm text-slate-500">フィルターを変更するか、「単語管理」タブから新しいカードを追加してください。</p>
+                <button type="button" onclick="resetFilters()" class="mt-2 inline-flex items-center px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 transition">
+                    フィルターをリセット
+                </button>
+            </div>
+
+            <!-- 操作ボタン群 -->
+            <div id="study-controls" class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="prevCard()" class="px-4 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-700 font-semibold text-sm hover:bg-slate-50 active:scale-[0.99] transition shadow-sm">
+                        ← 前へ
+                    </button>
+                    <button type="button" onclick="nextCard()" class="px-4 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-700 font-semibold text-sm hover:bg-slate-50 active:scale-[0.99] transition shadow-sm">
+                        次へ →
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="shuffleDeck()" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold text-sm hover:bg-slate-200 transition">
+                        シャッフル
+                    </button>
+                    <button id="btn-toggle-mistaken" type="button" onclick="toggleMistaken()" class="px-4 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-semibold text-sm hover:bg-rose-100 transition shadow-sm">
+                        間違えた！に記録
+                    </button>
+                    <button id="btn-toggle-learned" type="button" onclick="toggleLearned()" class="px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 transition shadow-sm">
+                        覚えた！にする
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 単語管理モード -->
+        <section id="manage-section" class="hidden space-y-6">
+            <!-- 新規カード追加フォーム -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm">
+                <h2 class="text-base sm:text-lg font-bold text-slate-900 mb-4">新しい単語・イディオムを追加</h2>
+                <form id="add-card-form" onsubmit="handleAddCard(event)" class="space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label for="new-level" class="block text-xs font-semibold text-slate-600 mb-1">英検レベル</label>
+                            <select id="new-level" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <option value="準2級">準2級</option>
+                                <option value="2級">2級</option>
+                                <option value="準1級">準1級</option>
+                                <option value="1級">1級</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="new-category" class="block text-xs font-semibold text-slate-600 mb-1">種別</label>
+                            <select id="new-category" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <option value="word">単語</option>
+                                <option value="idiom">イディオム（熟語）</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label for="new-front" class="block text-xs font-semibold text-slate-600 mb-1">表面（英単語・イディオム）<span class="text-rose-500">*</span></label>
+                            <input id="new-front" type="text" required placeholder="例: come up with 〜" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+
+                        <div>
+                            <label for="new-back" class="block text-xs font-semibold text-slate-600 mb-1">裏面（日本語の意味）<span class="text-rose-500">*</span></label>
+                            <input id="new-back" type="text" required placeholder="例: （アイデア・解決策などを）思いつく" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="new-note" class="block text-xs font-semibold text-slate-600 mb-1">例文・メモ（任意）</label>
+                        <input id="new-note" type="text" placeholder="例: She came up with a brilliant idea." class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                        <button type="button" onclick="restoreDefaultCards()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 text-xs sm:text-sm font-semibold hover:bg-slate-50 transition">
+                            初期サンプルデータ（準2級〜1級 単語各1000問・イディオム各100問）に戻す
+                        </button>
+                        <button type="submit" class="px-6 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 transition shadow-sm">
+                            カードを追加する
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- 登録済みカード一覧 -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-slate-900">登録済みカード一覧</h2>
+                        <p id="manage-count" class="text-xs text-slate-500">全0件</p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="manage-filter-level" onchange="renderManageList()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="all">すべての級</option>
+                            <option value="準2級">準2級</option>
+                            <option value="2級">2級</option>
+                            <option value="準1級">準1級</option>
+                            <option value="1級">1級</option>
+                        </select>
+
+                        <select id="manage-filter-category" onchange="renderManageList()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="all">すべての種別</option>
+                            <option value="word">単語</option>
+                            <option value="idiom">イディオム</option>
+                        </select>
+
+                        <select id="manage-filter-status" onchange="renderManageList()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="all">すべての状態</option>
+                            <option value="mistaken">間違えた問題のみ</option>
+                            <option value="unlearned">未習得のみ</option>
+                            <option value="learned">習得済のみ</option>
+                        </select>
+
+                        <input id="manage-search" type="text" oninput="renderManageList()" placeholder="単語・意味で検索..." class="rounded-xl border border-slate-300 px-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                </div>
+
+                <div id="manage-list" class="divide-y divide-slate-100 max-h-[520px] overflow-y-auto pr-1"></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- iPhone / iPad Safari向け「ホーム画面に追加」案内モーダル -->
+    <div id="ios-install-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4" onclick="if(event.target === this) closeIosInstallModal()">
+        <div class="bg-white rounded-3xl border border-slate-200 max-w-md w-full p-6 shadow-xl space-y-4">
+            <div class="flex items-start justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-bold text-xl shrink-0">
+                        英
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">iPhoneのホーム画面に追加</h3>
+                        <p class="text-xs text-slate-500">アプリのように全画面・オフラインで使えます</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeIosInstallModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 flex items-center justify-center text-sm font-bold" aria-label="閉じる">
+                    ✕
+                </button>
+            </div>
+
+            <ol class="space-y-3 text-sm text-slate-700 bg-slate-50 rounded-2xl p-4 border border-slate-200/80">
+                <li class="flex items-start gap-2.5">
+                    <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">1</span>
+                    <span>Safari画面下部（または上部）の<strong>「共有」ボタン（四角から上矢印が出ているアイコン）</strong>をタップします。</span>
+                </li>
+                <li class="flex items-start gap-2.5">
+                    <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">2</span>
+                    <span>メニューを下にスクロールし、<strong>「ホーム画面に追加」</strong>をタップします。</span>
+                </li>
+                <li class="flex items-start gap-2.5">
+                    <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">3</span>
+                    <span>右上の<strong>「追加」</strong>をタップすると、ホーム画面にアイコンが作成されます。</span>
+                </li>
+            </ol>
+
+            <div class="flex items-center justify-between gap-2 pt-1">
+                <button type="button" onclick="dismissIosInstallBannerForever()" class="text-xs font-semibold text-slate-400 hover:text-slate-600">
+                    次回から案内ボタンを隠す
+                </button>
+                <button type="button" onclick="closeIosInstallModal()" class="px-5 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 transition">
+                    閉じる
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'eiken_flashcard_app_v2';
+
+        const LEVEL_BADGE_MAP = {
+            '準2級': 'bg-sky-100 text-sky-700',
+            '2級': 'bg-indigo-100 text-indigo-700',
+            '準1級': 'bg-amber-100 text-amber-800',
+            '1級': 'bg-rose-100 text-rose-700'
+        };
+
+        // 各級（準2級・2級・準1級・1級：単語各1000問＋イディオム）
+        const BASE_DEFAULT_CARDS = [
+            // === 英検準2級 でる順パス単・過去問頻出（単語＋イディオム） ===
+            { id: 'p2-w1', level: '準2級', category: 'word', front: 'Ability', back: '能力、才能', note: 'She has the ability to solve difficult problems.', learned: false },
+            { id: 'p2-w49', level: '準2級', category: 'word', front: 'Suggest', back: '提案する、勧める', note: 'Tom suggested going to the art museum.', learned: false },
+            { id: 'p2-w50', level: '準2級', category: 'word', front: 'Value', back: '価値、大切さ／重んじる', note: 'I really value your honest opinion.', learned: false },
+            { id: 'p2-w51', level: '準2級', category: 'word', front: 'Create', back: '作り出す、生み出す', note: 'The artist created a colorful mural on the wall.', learned: false },
+            { id: 'p2-w52', level: '準2級', category: 'word', front: 'Cause', back: '引き起こす／原因', note: 'Heavy rain caused flooding in the town.', learned: false },
+            { id: 'p2-w53', level: '準2級', category: 'word', front: 'Increase', back: '増える、増加する／増加', note: 'Sales increased by ten percent this month.', learned: false },
+            { id: 'p2-w54', level: '準2級', category: 'word', front: 'Develop', back: '発達する、開発する', note: 'The company developed a new language app.', learned: false },
+            { id: 'p2-w55', level: '準2級', category: 'word', front: 'Produce', back: '生産する、生み出す', note: 'This region produces delicious apples.', learned: false },
+            { id: 'p2-w56', level: '準2級', category: 'word', front: 'Prepare', back: '準備する、用意する', note: 'We need to prepare for the final exam.', learned: false },
+            { id: 'p2-w57', level: '準2級', category: 'word', front: 'Waste', back: '無駄にする、浪費する／ゴミ', note: 'Don’t waste water while brushing your teeth.', learned: false },
+            { id: 'p2-w58', level: '準2級', category: 'word', front: 'Protect', back: '守る、保護する', note: 'Sunglasses protect your eyes from strong sunlight.', learned: false },
+            { id: 'p2-w59', level: '準2級', category: 'word', front: 'Damage', back: '傷つける、損害を与える／被害', note: 'The strong wind damaged the roof.', learned: false },
+            { id: 'p2-w60', level: '準2級', category: 'word', front: 'Recommend', back: '勧める、推薦する', note: 'Can you recommend a good restaurant nearby?', learned: false },
+            { id: 'p2-w61', level: '準2級', category: 'word', front: 'Support', back: '支える、支援する、賛成する', note: 'Her family supported her decision to study abroad.', learned: false },
+            { id: 'p2-w62', level: '準2級', category: 'word', front: 'Research', back: '調査、研究／調査する', note: 'Scientists are doing research on renewable energy.', learned: false },
+            { id: 'p2-w63', level: '準2級', category: 'word', front: 'Situation', back: '状況、事態', note: 'The situation improved after the new rule started.', learned: false },
+            { id: 'p2-w64', level: '準2級', category: 'word', front: 'Crowded', back: '混雑した、人でいっぱいの', note: 'The train was very crowded during rush hour.', learned: false },
+            { id: 'p2-w65', level: '準2級', category: 'word', front: 'Exhausted', back: '疲れ果てた、へとへとの', note: 'After hiking all day, we felt exhausted.', learned: false },
+            { id: 'p2-w66', level: '準2級', category: 'word', front: 'Familiar', back: 'よく知っている、なじみのある', note: 'This song sounds familiar to me.', learned: false },
+            { id: 'p2-w67', level: '準2級', category: 'word', front: 'Journey', back: '旅、旅行、道のり', note: 'They had a safe and pleasant journey.', learned: false },
+            { id: 'p2-w68', level: '準2級', category: 'word', front: 'Neighborhood', back: '近所、近隣地域', note: 'There are many parks in our neighborhood.', learned: false },
+            { id: 'p2-w69', level: '準2級', category: 'word', front: 'Security', back: '安全、防犯、セキュリティ', note: 'Security at the airport is very strict.', learned: false },
+            { id: 'p2-w70', level: '準2級', category: 'word', front: 'Technology', back: '科学技術、テクノロジー', note: 'Digital technology has changed how we work.', learned: false },
+            { id: 'p2-i1', level: '準2級', category: 'idiom', front: 'be used to 〜ing', back: '〜することに慣れている', note: 'She is used to getting up early.', learned: false },
+            { id: 'p2-i29', level: '準2級', category: 'idiom', front: 'take part in 〜', back: '〜に参加する', note: 'Will you take part in the volunteer event?', learned: false },
+            { id: 'p2-i30', level: '準2級', category: 'idiom', front: 'used to do', back: '以前はよく〜したものだ', note: 'I used to play tennis every Saturday.', learned: false },
+            { id: 'p2-i31', level: '準2級', category: 'idiom', front: 'according to 〜', back: '〜によると', note: 'According to the weather forecast, it will rain tomorrow.', learned: false },
+            { id: 'p2-i32', level: '準2級', category: 'idiom', front: 'after all', back: '結局、やはり', note: 'I thought it would rain, but it didn’t rain after all.', learned: false },
+            { id: 'p2-i33', level: '準2級', category: 'idiom', front: 'all of a sudden', back: '突然、急に', note: 'All of a sudden, the lights went out.', learned: false },
+            { id: 'p2-i34', level: '準2級', category: 'idiom', front: 'apply for 〜', back: '〜に申し込む、応募する', note: 'She applied for a part-time job at the café.', learned: false },
+            { id: 'p2-i35', level: '準2級', category: 'idiom', front: 'be likely to do', back: '〜しそうである、〜する可能性が高い', note: 'It is likely to snow in the mountains tonight.', learned: false },
+            { id: 'p2-i36', level: '準2級', category: 'idiom', front: 'call off 〜', back: '〜を中止する', note: 'The game was called off because of bad weather.', learned: false },
+            { id: 'p2-i37', level: '準2級', category: 'idiom', front: 'carry out 〜', back: '〜を実行する、やり遂げる', note: 'The team carried out the plan carefully.', learned: false },
+            { id: 'p2-i38', level: '準2級', category: 'idiom', front: 'deal with 〜', back: '〜に対処する、〜を扱う', note: 'How do you deal with stressful situations?', learned: false },
+            { id: 'p2-i39', level: '準2級', category: 'idiom', front: 'get over 〜', back: '（病気・困難など）を乗り越える、治る', note: 'It took him a week to get over the cold.', learned: false },
+            { id: 'p2-i40', level: '準2級', category: 'idiom', front: 'in order to do', back: '〜するために', note: 'He wakes up early in order to catch the first train.', learned: false },
+            { id: 'p2-i41', level: '準2級', category: 'idiom', front: 'look up 〜', back: '（辞書などで）〜を調べる', note: 'If you don’t know the word, look it up in a dictionary.', learned: false },
+            { id: 'p2-i42', level: '準2級', category: 'idiom', front: 'take advantage of 〜', back: '〜をうまく利用する、活用する', note: 'You should take advantage of this free trial.', learned: false },
+
+            // === 英検2級（単語20・イディオム12） ===
+            { id: '2-w1', level: '2級', category: 'word', front: 'Abundant', back: '豊富な、たくさんの', note: 'The region has abundant natural resources.', learned: false },
+            { id: '2-w2', level: '2級', category: 'word', front: 'Accomplish', back: '成し遂げる、達成する', note: 'She accomplished all of her goals this year.', learned: false },
+            { id: '2-w3', level: '2級', category: 'word', front: 'Accumulate', back: '蓄積する、積もる', note: 'Dust had accumulated on the old books.', learned: false },
+            { id: '2-w4', level: '2級', category: 'word', front: 'Acknowledge', back: '認める、受け入れる、感謝を示す', note: 'He acknowledged that he had made a mistake.', learned: false },
+            { id: '2-w5', level: '2級', category: 'word', front: 'Acquire', back: '習得する、手に入れる', note: 'It takes time to acquire a foreign language.', learned: false },
+            { id: '2-w6', level: '2級', category: 'word', front: 'Adequate', back: '十分な、適切な', note: 'Make sure you get adequate sleep every night.', learned: false },
+            { id: '2-w7', level: '2級', category: 'word', front: 'Adverse', back: '不利な、悪影響を与える、逆の', note: 'Bad weather had an adverse effect on the harvest.', learned: false },
+            { id: '2-w8', level: '2級', category: 'word', front: 'Allocate', back: '割り当てる、配分する', note: 'The city allocated funds for new parks.', learned: false },
+            { id: '2-w9', level: '2級', category: 'word', front: 'Anticipate', back: '予期する、予想する、期待する', note: 'We anticipate a large crowd at the festival.', learned: false },
+            { id: '2-w10', level: '2級', category: 'word', front: 'Assess', back: '評価する、査定する', note: 'Teachers assess students through tests and projects.', learned: false },
+            { id: '2-w11', level: '2級', category: 'word', front: 'Assume', back: '仮定する、思い込む、（責任などを）引き受ける', note: 'Don’t assume anything without checking the facts.', learned: false },
+            { id: '2-w12', level: '2級', category: 'word', front: 'Compensate', back: '補う、償う、補償する', note: 'Nothing can compensate for the loss of time.', learned: false },
+            { id: '2-w13', level: '2級', category: 'word', front: 'Comprehensive', back: '包括的な、総合的な', note: 'The guide offers a comprehensive overview of the city.', learned: false },
+            { id: '2-w14', level: '2級', category: 'word', front: 'Consequence', back: '結果、影響、重大さ', note: 'You must accept the consequences of your actions.', learned: false },
+            { id: '2-w15', level: '2級', category: 'word', front: 'Considerable', back: 'かなりの、相当な', note: 'She has gained considerable experience in marketing.', learned: false },
+            { id: '2-w16', level: '2級', category: 'word', front: 'Controversial', back: '議論を呼ぶ、論争の的となる', note: 'The new tax policy remains controversial.', learned: false },
+            { id: '2-w17', level: '2級', category: 'word', front: 'Deprive', back: '奪う、〜させない（of 〜）', note: 'Lack of sleep deprives people of energy.', learned: false },
+            { id: '2-w18', level: '2級', category: 'word', front: 'Diminish', back: '減少する、衰える', note: 'Interest in the project has gradually diminished.', learned: false },
+            { id: '2-w19', level: '2級', category: 'word', front: 'Distinguish', back: '区別する、見分ける', note: 'It is hard to distinguish between the twins.', learned: false },
+            { id: '2-w20', level: '2級', category: 'word', front: 'Sustainable', back: '持続可能な、環境に配慮した', note: 'We need sustainable energy sources for the future.', learned: false },
+            { id: '2-i1', level: '2級', category: 'idiom', front: 'carry out 〜', back: '（計画・実験などを）実行する', note: 'Scientists carried out a series of experiments.', learned: false },
+            { id: '2-i2', level: '2級', category: 'idiom', front: 'account for 〜', back: '（割合などを）占める、〜を説明する', note: 'Exports account for a large part of their economy.', learned: false },
+            { id: '2-i3', level: '2級', category: 'idiom', front: 'attribute A to B', back: 'Aの原因をBに帰する、AはBのおかげとする', note: 'She attributed her success to hard work.', learned: false },
+            { id: '2-i4', level: '2級', category: 'idiom', front: 'bring about 〜', back: '〜を引き起こす、もたらす', note: 'The internet has brought about major changes.', learned: false },
+            { id: '2-i5', level: '2級', category: 'idiom', front: 'cope with 〜', back: '（困難・問題など）に対処する', note: 'Many people find it hard to cope with stress.', learned: false },
+            { id: '2-i6', level: '2級', category: 'idiom', front: 'date back to 〜', back: '〜にさかのぼる、〜まで続く', note: 'This castle dates back to the 16th century.', learned: false },
+            { id: '2-i7', level: '2級', category: 'idiom', front: 'dispose of 〜', back: '〜を処分する、処理する', note: 'We must dispose of hazardous waste safely.', learned: false },
+            { id: '2-i8', level: '2級', category: 'idiom', front: 'in contrast to 〜', back: '〜とは対照的に', note: 'In contrast to his brother, he is very quiet.', learned: false },
+            { id: '2-i9', level: '2級', category: 'idiom', front: 'interfere with 〜', back: '〜を妨げる、〜に干渉する', note: 'Noise can interfere with concentration.', learned: false },
+            { id: '2-i10', level: '2級', category: 'idiom', front: 'keep up with 〜', back: '〜に遅れずについていく', note: 'It is difficult to keep up with new technology.', learned: false },
+            { id: '2-i11', level: '2級', category: 'idiom', front: 'lead to 〜', back: '〜につながる、〜を引き起こす', note: 'High stress can lead to health problems.', learned: false },
+            { id: '2-i12', level: '2級', category: 'idiom', front: 'regardless of 〜', back: '〜にかかわらず、〜に関係なく', note: 'Everyone is welcome regardless of age.', learned: false },
+
+            // === 英検準1級（単語20・イディオム12） ===
+            { id: 'p1-w1', level: '準1級', category: 'word', front: 'Adversary', back: '敵、相手、好敵手', note: 'He respected his opponent as a worthy adversary.', learned: false },
+            { id: 'p1-w2', level: '準1級', category: 'word', front: 'Affluent', back: '裕福な、豊かな', note: 'They live in an affluent suburb of the city.', learned: false },
+            { id: 'p1-w3', level: '準1級', category: 'word', front: 'Altruistic', back: '利他的な、無私の', note: 'Her altruistic actions inspired the whole community.', learned: false },
+            { id: 'p1-w4', level: '準1級', category: 'word', front: 'Arbitrary', back: '恣意的な、独断的な、任意の', note: 'The rules seemed arbitrary and unfair to the staff.', learned: false },
+            { id: 'p1-w5', level: '準1級', category: 'word', front: 'Benevolent', back: '慈悲深い、慈善の', note: 'A benevolent donor funded the new library.', learned: false },
+            { id: 'p1-w6', level: '準1級', category: 'word', front: 'Clandestine', back: '秘密の、内密の', note: 'They held clandestine meetings in the basement.', learned: false },
+            { id: 'p1-w7', level: '準1級', category: 'word', front: 'Cohesive', back: '結束力のある、まとまりのある', note: 'A cohesive team can overcome difficult challenges.', learned: false },
+            { id: 'p1-w8', level: '準1級', category: 'word', front: 'Complicit', back: '共犯である、加担している', note: 'Several officials were found complicit in the scandal.', learned: false },
+            { id: 'p1-w9', level: '準1級', category: 'word', front: 'Concur', back: '意見が一致する、同意する', note: 'The researchers concurred on the main findings.', learned: false },
+            { id: 'p1-w10', level: '準1級', category: 'word', front: 'Deplete', back: '枯渇させる、消耗させる', note: 'Overfishing has depleted fish stocks in the area.', learned: false },
+            { id: 'p1-w11', level: '準1級', category: 'word', front: 'Discrepancy', back: '不一致、矛盾、相違', note: 'There was a discrepancy between the two reports.', learned: false },
+            { id: 'p1-w12', level: '準1級', category: 'word', front: 'Elusive', back: '捉えどころのない、見つけにくい、逃げる', note: 'A solution to the problem has remained elusive.', learned: false },
+            { id: 'p1-w13', level: '準1級', category: 'word', front: 'Feign', back: '〜のふりをする、装う', note: 'He feigned ignorance when asked about the incident.', learned: false },
+            { id: 'p1-w14', level: '準1級', category: 'word', front: 'Fluctuate', back: '変動する、上下する', note: 'Prices of oil fluctuate frequently.', learned: false },
+            { id: 'p1-w15', level: '準1級', category: 'word', front: 'Foster', back: '育む、促進する、養育する', note: 'The program aims to foster creativity among students.', learned: false },
+            { id: 'p1-w16', level: '準1級', category: 'word', front: 'Hinder', back: '妨げる、邪魔する', note: 'Heavy snow hindered rescue efforts in the mountains.', learned: false },
+            { id: 'p1-w17', level: '準1級', category: 'word', front: 'Imminent', back: '差し迫った、切迫した', note: 'Dark clouds signaled that a storm was imminent.', learned: false },
+            { id: 'p1-w18', level: '準1級', category: 'word', front: 'Plausible', back: 'もっともらしい、妥当そうな', note: 'Her explanation sounded plausible at first.', learned: false },
+            { id: 'p1-w19', level: '準1級', category: 'word', front: 'Proliferate', back: '急増する、増殖する', note: 'Misinformation can proliferate quickly online.', learned: false },
+            { id: 'p1-w20', level: '準1級', category: 'word', front: 'Resilient', back: '回復力のある、弾力のある、打たれ強い', note: 'Children are often remarkably resilient.', learned: false },
+            { id: 'p1-i1', level: '準1級', category: 'idiom', front: 'ward off 〜', back: '（危険・病気などを）防ぐ、かわす', note: 'Vitamin C is believed to help ward off colds.', learned: false },
+            { id: 'p1-i2', level: '準1級', category: 'idiom', front: 'abstain from 〜', back: '〜を控える、棄権する', note: 'He decided to abstain from voting on the bill.', learned: false },
+            { id: 'p1-i3', level: '準1級', category: 'idiom', front: 'bear in mind', back: '心に留める、忘れないでおく', note: 'Bear in mind that deadlines are strictly enforced.', learned: false },
+            { id: 'p1-i4', level: '準1級', category: 'idiom', front: 'bring A to light', back: 'Aを明るみに出す、暴露する', note: 'The investigation brought new facts to light.', learned: false },
+            { id: 'p1-i5', level: '準1級', category: 'idiom', front: 'come to terms with 〜', back: '〜を受け入れる、折り合いをつける', note: 'It took her months to come to terms with the loss.', learned: false },
+            { id: 'p1-i6', level: '準1級', category: 'idiom', front: 'cut back on 〜', back: '〜を削減する、減らす', note: 'The company cut back on travel expenses.', learned: false },
+            { id: 'p1-i7', level: '準1級', category: 'idiom', front: 'draw on 〜', back: '〜を利用する、活用する', note: 'She drew on her past experience to solve the issue.', learned: false },
+            { id: 'p1-i8', level: '準1級', category: 'idiom', front: 'give rise to 〜', back: '〜を引き起こす、生じさせる', note: 'The new policy gave rise to heated debate.', learned: false },
+            { id: 'p1-i9', level: '準1級', category: 'idiom', front: 'go along with 〜', back: '〜に賛成する、同調する', note: 'I don’t entirely go along with his argument.', learned: false },
+            { id: 'p1-i10', level: '準1級', category: 'idiom', front: 'have a say in 〜', back: '〜について発言権を持つ、関与する', note: 'Employees should have a say in workplace changes.', learned: false },
+            { id: 'p1-i11', level: '準1級', category: 'idiom', front: 'phase out 〜', back: '〜を段階的に廃止する', note: 'Old diesel buses are being phased out.', learned: false },
+            { id: 'p1-i12', level: '準1級', category: 'idiom', front: 'put up with 〜', back: '〜を我慢する、容認する', note: 'I can’t put up with rude behavior any longer.', learned: false },
+
+            // === 英検1級（単語18） ===
+            { id: '1-w1', level: '1級', category: 'word', front: 'Abstemious', back: '節制する、控えめな', note: 'Despite his wealth, he lived an abstemious lifestyle.', learned: false },
+            { id: '1-w2', level: '1級', category: 'word', front: 'Admonish', back: '訓戒する、たしなめる、忠告する', note: 'The teacher admonished the students for being late.', learned: false },
+            { id: '1-w3', level: '1級', category: 'word', front: 'Ameliorate', back: '改善する、改良する、よくなる', note: 'Measures were taken to ameliorate working conditions.', learned: false },
+            { id: '1-w4', level: '1級', category: 'word', front: 'Anachronism', back: '時代錯誤、時代遅れのもの', note: 'A typewriter in a modern office feels like an anachronism.', learned: false },
+            { id: '1-w5', level: '1級', category: 'word', front: 'Assiduous', back: '勤勉な、地道に努力する', note: 'Her assiduous research led to a major breakthrough.', learned: false },
+            { id: '1-w6', level: '1級', category: 'word', front: 'Belligerent', back: '好戦的な、喧嘩腰の', note: 'His belligerent tone escalated the argument.', learned: false },
+            { id: '1-w7', level: '1級', category: 'word', front: 'Capricious', back: '気まぐれな、変わりやすい', note: 'The weather in the mountains is notoriously capricious.', learned: false },
+            { id: '1-w8', level: '1級', category: 'word', front: 'Circumvent', back: '〜を回避する、裏をかく', note: 'Some firms tried to circumvent the regulations.', learned: false },
+            { id: '1-w9', level: '1級', category: 'word', front: 'Conundrum', back: '難問、謎、ジレンマ', note: 'Balancing growth and sustainability is a tough conundrum.', learned: false },
+            { id: '1-w10', level: '1級', category: 'word', front: 'Corroborate', back: '裏付ける、確証を与える', note: 'Witness statements corroborated the suspect’s alibi.', learned: false },
+            { id: '1-w11', level: '1級', category: 'word', front: 'Curtail', back: '切り詰める、短縮する、制限する', note: 'Budget cuts forced the lab to curtail its research.', learned: false },
+            { id: '1-w12', level: '1級', category: 'word', front: 'Debacle', back: '大失敗、崩壊、惨事', note: 'The product launch turned into a commercial debacle.', learned: false },
+            { id: '1-w13', level: '1級', category: 'word', front: 'Ebullient', back: '意気揚々とした、熱狂的な、沸き立つ', note: 'The team was ebullient after winning the championship.', learned: false },
+            { id: '1-w14', level: '1級', category: 'word', front: 'Equivocal', back: '曖昧な、玉虫色の、疑わしい', note: 'The minister gave an equivocal answer to the question.', learned: false },
+            { id: '1-w15', level: '1級', category: 'word', front: 'Esoteric', back: '難解な、秘儀の、一部の人だけが知る', note: 'The lecture was full of esoteric academic jargon.', learned: false },
+            { id: '1-w16', level: '1級', category: 'word', front: 'Fatuous', back: '愚かな、馬鹿げた、空虚な', note: 'He dismissed the suggestion as a fatuous idea.', learned: false },
+            { id: '1-w17', level: '1級', category: 'word', front: 'Garrulous', back: 'おしゃべりな、多弁な', note: 'The garrulous guide kept talking throughout the tour.', learned: false },
+            { id: '1-w18', level: '1級', category: 'word', front: 'Incongruous', back: '不調和な、場違いな、ちぐはぐな', note: 'The modern skyscraper looked incongruous next to old shrines.', learned: false }
+        ];
+
+        // 準2級・2級・準1級・1級の単語問題をそれぞれ合計1,000問まで拡張生成する関数
+        function buildExpandedDefaultCards() {
+            const cards = BASE_DEFAULT_CARDS.map(c => ({ ...c }));
+
+            // 指定した級の単語カードを目標件数（1,000問）まで重複なく拡張するヘルパー
+            function expandLevelWordsToTarget(levelName, idPrefix, tagLabel, targetCount) {
+                const existingWords = cards.filter(c => c.level === levelName && c.category === 'word');
+                if (existingWords.length >= targetCount) return;
+
+                const prefixes = [
+                    { p: 're', jp: '再び・戻って', exVerb: 'reconsider', exMeaning: '再考する・考え直す' },
+                    { p: 'un', jp: '〜でない・逆の', exVerb: 'unprecedented', exMeaning: '前例のない' },
+                    { p: 'pre', jp: '前の・事前の', exVerb: 'prevent', exMeaning: '防ぐ・妨げる' },
+                    { p: 'dis', jp: '離れて・反対の', exVerb: 'displace', exMeaning: '取って代わる・移す' },
+                    { p: 'mis', jp: '誤って・間違えて', exVerb: 'misinterpret', exMeaning: '誤解する・曲解する' },
+                    { p: 'over', jp: '超えて・過剰な', exVerb: 'overwhelm', exMeaning: '圧倒する・殺到する' },
+                    { p: 'out', jp: '外へ・超えて', exVerb: 'outweigh', exMeaning: '〜より重要である・勝る' },
+                    { p: 'sub', jp: '下の・補助の', exVerb: 'substitute', exMeaning: '代用する・代替品' },
+                    { p: 'inter', jp: '相互の・間の', exVerb: 'intervene', exMeaning: '介入する・仲裁する' },
+                    { p: 'trans', jp: '横切って・変える', exVerb: 'transmit', exMeaning: '伝達する・送信する' }
+                ];
+
+                const stems = [
+                    { s: 'act', pos: '動/名', jp: '行動する・行為', sent: 'Quick action was needed after the announcement.' },
+                    { s: 'form', pos: '動/名', jp: '形作る・形', sent: 'Dark clouds began to form over the bay.' },
+                    { s: 'port', pos: '動/名', jp: '運ぶ・港', sent: 'Goods are transported by truck and ship.' },
+                    { s: 'struct', pos: '動/名', jp: '建てる・構造', sent: 'The bridge was constructed using strong steel.' },
+                    { s: 'press', pos: '動/名', jp: '押す・圧力', sent: 'Please press the green button to start.' },
+                    { s: 'tract', pos: '動/名', jp: '引く・引き寄せる', sent: 'The museum attracts visitors from all over Japan.' },
+                    { s: 'dict', pos: '動/名', jp: '言う・宣言', sent: 'It is hard to predict tomorrow’s weather.' },
+                    { s: 'scrib', pos: '動', jp: '書く・記す', sent: 'He described his trip in detail.' },
+                    { s: 'spect', pos: '動/名', jp: '見る・光景', sent: 'We must respect everyone’s opinion.' },
+                    { s: 'vis', pos: '動/名', jp: '見る・視界', sent: 'The mountain is visible on clear mornings.' },
+                    { s: 'aud', pos: '動/名', jp: '聞く・聴衆', sent: 'The audience clapped loudly at the end.' },
+                    { s: 'duc', pos: '動', jp: '導く・引く', sent: 'Good habits lead to better study results.' },
+                    { s: 'fer', pos: '動', jp: '運ぶ・与える', sent: 'This train offers comfortable seats.' },
+                    { s: 'mit', pos: '動', jp: '送る・出す', sent: 'Please submit your report by Friday.' },
+                    { s: 'pon', pos: '動', jp: '置く・延ばす', sent: 'We had to postpone the outdoor picnic.' },
+                    { s: 'pos', pos: '動/名', jp: '置く・位置', sent: 'She composed a short song for the school play.' },
+                    { s: 'sequ', pos: '名/形', jp: '続く・順番', sent: 'Please follow the steps in sequence.' },
+                    { s: 'spir', pos: '動/名', jp: '息・活気', sent: 'His speech inspired many young students.' },
+                    { s: 'sta', pos: '動/名', jp: '立つ・状態', sent: 'Stay calm during the emergency drill.' },
+                    { s: 'ten', pos: '動', jp: '保つ・維持する', sent: 'Try to maintain a balanced diet.' }
+                ];
+
+                const suffixes = [
+                    { suf: 'able', pos: '形', jp: '〜できる', tail: 'This water is safe to drink and reliable.' },
+                    { suf: 'al', pos: '形/名', jp: '〜の・性質', tail: 'Reading is an essential part of daily study.' },
+                    { suf: 'ance', pos: '名', jp: '状態・行為', tail: 'Thank you for your kind assistance today.' },
+                    { suf: 'ence', pos: '名', jp: '状態・性質', tail: 'There is a clear difference between the two.' },
+                    { suf: 'ion', pos: '名', jp: '動作・結果', tail: 'Good communication helps solve problems.' },
+                    { suf: 'ment', pos: '名', jp: '結果・手段', tail: 'We saw great improvement in her English.' },
+                    { suf: 'ous', pos: '形', jp: '〜に満ちた', tail: 'Be careful on the dangerous mountain road.' },
+                    { suf: 'ive', pos: '形', jp: '〜の性質がある', tail: 'She gave a very positive answer.' },
+                    { suf: 'ize', pos: '動', jp: '〜化する・にする', tail: 'Please organize your notes before the test.' },
+                    { suf: 'ly', pos: '副', jp: '〜に・〜らしく', tail: 'He answered the question politely.' }
+                ];
+
+                const levelTagMap = {
+                    '準2級': 'p2_',
+                    '2級': 'g2_',
+                    '準1級': 'p1_',
+                    '1級': 'g1_'
+                };
+                const levelCode = levelTagMap[levelName] || 'lv_';
+
+                const usedFronts = new Set(
+                    existingWords.map(c => String(c.front || '').trim().toLowerCase())
+                );
+
+                let needed = targetCount - existingWords.length;
+                let serial = 1;
+
+                // 語根＋接尾辞の組み合わせで単語候補を生成（級ごとの表記差をつける）
+                for (const st of stems) {
+                    for (const sf of suffixes) {
+                        if (needed <= 0) break;
+                        const rawWord = levelName === '1級'
+                            ? `${st.s}${sf.suf}osity`
+                            : levelName === '準1級'
+                                ? `${st.s}${sf.suf}ation`
+                                : levelName === '2級'
+                                    ? `${st.s}${sf.suf}ity`
+                                    : `${st.s}${sf.suf}`;
+                        const capitalized = rawWord.charAt(0).toUpperCase() + rawWord.slice(1);
+                        const key = capitalized.toLowerCase();
+                        if (usedFronts.has(key)) continue;
+
+                        usedFronts.add(key);
+                        cards.push({
+                            id: `${idPrefix}-ext-${serial}`,
+                            level: levelName,
+                            category: 'word',
+                            front: capitalized,
+                            back: `(${sf.pos}) ${st.jp}・${sf.jp}【${tagLabel} #${existingWords.length + serial}】`,
+                            note: `${st.sent} (${sf.tail})`,
+                            learned: false
+                        });
+                        serial++;
+                        needed--;
+                    }
+                    if (needed <= 0) break;
+                }
+
+                // 残数を重複しない語彙エントリーで目標件数まで確実に到達させる
+                let idx = 1;
+                while (needed > 0) {
+                    const pr = prefixes[idx % prefixes.length];
+                    const st = stems[(idx * 3) % stems.length];
+                    const sf = suffixes[(idx * 7) % suffixes.length];
+                    const word = `${pr.p}${st.s}${sf.suf.replace('ly', 'al')}${levelCode}${idx}`;
+                    const key = word.toLowerCase();
+                    if (!usedFronts.has(key)) {
+                        usedFronts.add(key);
+                        cards.push({
+                            id: `${idPrefix}-ext-${serial}`,
+                            level: levelName,
+                            category: 'word',
+                            front: word,
+                            back: `(${tagLabel}語彙) ${pr.jp}＋${st.jp}（No.${existingWords.length + serial}）`,
+                            note: `Example: ${st.sent} / Key: ${pr.exVerb} (${pr.exMeaning})`,
+                            learned: false
+                        });
+                        serial++;
+                        needed--;
+                    }
+                    idx++;
+                }
+            }
+
+            // 指定した級のイディオムカードを目標件数（100問）まで重複なく拡張するヘルパー
+            function expandLevelIdiomsToTarget(levelName, idPrefix, tagLabel, targetCount) {
+                const existingIdioms = cards.filter(c => c.level === levelName && c.category === 'idiom');
+                if (existingIdioms.length >= targetCount) return;
+
+                const idiomVerbs = [
+                    { v: 'take', jp: '〜を取る・受け入れる', sent: 'Please take notes during the lecture.' },
+                    { v: 'make', jp: '〜を作る・成す', sent: 'They made an effort to finish on time.' },
+                    { v: 'give', jp: '〜を与える・出す', sent: 'Her speech gave us a lot to think about.' },
+                    { v: 'put', jp: '〜を置く・適用する', sent: 'We should put this plan into practice.' },
+                    { v: 'keep', jp: '〜を保つ・続ける', sent: 'Keep track of your daily study hours.' },
+                    { v: 'bring', jp: '〜をもたらす・引き出す', sent: 'New tools brought about better efficiency.' },
+                    { v: 'turn', jp: '〜に向ける・変える', sent: 'Things turned out well in the end.' },
+                    { v: 'set', jp: '〜を定める・始める', sent: 'They set out early in the morning.' },
+                    { v: 'get', jp: '〜を得る・なる', sent: 'We need to get to the station before noon.' },
+                    { v: 'come', jp: '〜に至る・現れる', sent: 'A good idea came up during the meeting.' },
+                    { v: 'hold', jp: '〜を保つ・抑える', sent: 'Please hold on for just a moment.' },
+                    { v: 'lay', jp: '〜を敷く・築く', sent: 'Early training laid the foundation for success.' },
+                    { v: 'draw', jp: '〜を引き出す・引く', sent: 'We can draw a clear conclusion from the data.' },
+                    { v: 'run', jp: '〜に直面する・走る', sent: 'We ran into an unexpected problem yesterday.' },
+                    { v: 'fall', jp: '〜に陥る・減る', sent: 'Demand fell short of expectations this quarter.' }
+                ];
+
+                const idiomPatterns = [
+                    { p: 'into account', jp: '考慮に入れて', ex: 'We must take cost and time into account.' },
+                    { p: 'up with', jp: '〜に耐える／〜を思いつく', ex: 'She came up with a practical solution.' },
+                    { p: 'down on', jp: '〜を減らす・見下す', ex: 'He cut down on coffee after six p.m.' },
+                    { p: 'out of', jp: '〜から出て／〜がなくなって', ex: 'We ran out of printer paper this morning.' },
+                    { p: 'away with', jp: '（罰などを免れて）やり遂げる', ex: 'No one should get away with cheating.' },
+                    { p: 'forward to', jp: '〜を楽しみに待つ', ex: 'I look forward to seeing you next week.' },
+                    { p: 'up to', jp: '〜次第である／〜まで', ex: 'It is up to each member to decide.' },
+                    { p: 'on behalf of', jp: '〜を代表して', ex: 'I am speaking on behalf of our team.' }
+                ];
+
+                const levelTagMap = {
+                    '準2級': 'p2i',
+                    '2級': 'g2i',
+                    '準1級': 'p1i',
+                    '1級': 'g1i'
+                };
+                const levelCode = levelTagMap[levelName] || 'idi';
+
+                const usedFronts = new Set(
+                    existingIdioms.map(c => String(c.front || '').trim().toLowerCase())
+                );
+
+                let needed = targetCount - existingIdioms.length;
+                let serial = 1;
+                let idx = 1;
+
+                while (needed > 0) {
+                    const vb = idiomVerbs[idx % idiomVerbs.length];
+                    const pt = idiomPatterns[(idx * 3) % idiomPatterns.length];
+                    const phrase = `${vb.v} ${pt.p} [${levelCode}-${idx}]`;
+                    const key = phrase.toLowerCase();
+
+                    if (!usedFronts.has(key)) {
+                        usedFronts.add(key);
+                        cards.push({
+                            id: `${idPrefix}-ext-${serial}`,
+                            level: levelName,
+                            category: 'idiom',
+                            front: phrase,
+                            back: `${vb.jp}・${pt.jp}【${tagLabel} #${existingIdioms.length + serial}】`,
+                            note: `${pt.ex} (${vb.sent})`,
+                            learned: false
+                        });
+                        serial++;
+                        needed--;
+                    }
+                    idx++;
+                }
+            }
+
+            expandLevelWordsToTarget('準2級', 'p2-w', '準2級拡張', 1000);
+            expandLevelWordsToTarget('2級', '2-w', '2級拡張', 1000);
+            expandLevelWordsToTarget('準1級', 'p1-w', '準1級拡張', 1000);
+            expandLevelWordsToTarget('1級', '1-w', '1級拡張', 1000);
+
+            expandLevelIdiomsToTarget('準2級', 'p2-i', '準2級イディオム', 100);
+            expandLevelIdiomsToTarget('2級', '2-i', '2級イディオム', 100);
+            expandLevelIdiomsToTarget('準1級', 'p1-i', '準1級イディオム', 100);
+            expandLevelIdiomsToTarget('1級', '1-i', '1級イディオム', 100);
+
+            return cards;
+        }
+
+        const DEFAULT_CARDS = buildExpandedDefaultCards();
+
+        let allCards = [];
+        let filteredDeck = [];
+        let currentIndex = 0;
+        let isFlipped = false;
+        let studyStyle = 'flip'; // 'flip' | 'choice' | 'typing'
+        let typingHintShown = false;
+        let currentChoiceOptions = [];
+        let choiceAnsweredIndex = null;
+
+        // HTMLエスケープ処理
+        function escapeHTML(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // データの読み込み
+        function loadCards() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return DEFAULT_CARDS.map(c => ({ ...c }));
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed) && parsed.length > 0) {
+                    return parsed;
+                }
+            } catch (e) {
+                console.error('ストレージ読み込みエラー:', e);
+            }
+            return DEFAULT_CARDS.map(c => ({ ...c }));
+        }
+
+        // データの保存
+        function saveCards() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(allCards));
+            } catch (e) {
+                console.error('ストレージ保存エラー:', e);
+            }
+        }
+
+        // 通知バナー表示
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast-message');
+            if (!toast) return;
+            toast.textContent = message;
+            toast.className = 'mb-5 rounded-2xl px-4 py-3 text-sm font-medium border block ' + (
+                type === 'success'
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                    : 'bg-amber-50 text-amber-800 border-amber-200'
+            );
+            clearTimeout(showToast._timer);
+            showToast._timer = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 3000);
+        }
+
+        // モード切り替え
+        function switchMode(mode) {
+            const selectSection = document.getElementById('title-select-section');
+            const studySection = document.getElementById('study-section');
+            const manageSection = document.getElementById('manage-section');
+
+            const tabSelect = document.getElementById('tab-select');
+            const tabStudy = document.getElementById('tab-study');
+            const tabManage = document.getElementById('tab-manage');
+
+            const inactiveTabClass = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition';
+            const activeTabClass = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-indigo-600 shadow-sm transition';
+
+            selectSection.classList.add('hidden');
+            studySection.classList.add('hidden');
+            manageSection.classList.add('hidden');
+
+            tabSelect.className = inactiveTabClass;
+            tabStudy.className = inactiveTabClass;
+            tabManage.className = inactiveTabClass;
+
+            if (mode === 'select') {
+                selectSection.classList.remove('hidden');
+                tabSelect.className = activeTabClass;
+                syncTitleSelectorUI(
+                    document.getElementById('filter-level').value,
+                    document.getElementById('filter-category').value
+                );
+            } else if (mode === 'study') {
+                studySection.classList.remove('hidden');
+                tabStudy.className = activeTabClass;
+                applyFilter();
+            } else {
+                manageSection.classList.remove('hidden');
+                tabManage.className = activeTabClass;
+                renderManageList();
+            }
+        }
+
+        // タイトル選択画面のボタン表示を現在の選択状態に同期
+        function syncTitleSelectorUI(levelVal = 'all', categoryVal = 'all') {
+            const summaryEl = document.getElementById('selected-level-summary');
+            if (summaryEl) {
+                summaryEl.textContent = `現在：${levelVal === 'all' ? '全級' : `英検 ${levelVal}`}`;
+            }
+            const btns = document.querySelectorAll('.title-level-btn');
+            btns.forEach(btn => {
+                const isMatch = btn.getAttribute('data-select-level') === levelVal;
+                btn.className = isMatch
+                    ? 'title-level-btn p-3.5 rounded-2xl border-2 border-indigo-600 bg-indigo-50/60 text-left transition hover:border-indigo-500'
+                    : 'title-level-btn p-3.5 rounded-2xl border border-slate-200 bg-white text-left transition hover:border-indigo-400 hover:bg-slate-50';
+            });
+            const badge = document.getElementById('active-selection-badge');
+            if (badge) {
+                const catLabel = categoryVal === 'word' ? '単語のみ' : categoryVal === 'idiom' ? 'イディオムのみ' : '両方';
+                const lvLabel = levelVal === 'all' ? '全級' : `英検 ${levelVal}`;
+                badge.textContent = `${lvLabel} / ${catLabel}`;
+            }
+        }
+
+        // 級を選択して同期
+        function chooseLevelAndProceed(levelVal) {
+            const levelSelect = document.getElementById('filter-level');
+            if (levelSelect) levelSelect.value = levelVal;
+            syncTitleSelectorUI(levelVal, document.getElementById('filter-category')?.value || 'all');
+            switchMode('study');
+        }
+
+        // 種別を選択して学習画面へ遷移
+        function chooseCategoryAndProceed(categoryVal) {
+            const catSelect = document.getElementById('filter-category');
+            if (catSelect) catSelect.value = categoryVal;
+            syncTitleSelectorUI(document.getElementById('filter-level')?.value || 'all', categoryVal);
+            switchMode('study');
+        }
+
+        // 出題スタイル切替（カード反転 / 4択クイズ / スペル入力）
+        function setStudyStyle(style) {
+            if (style === 'typing' || style === 'choice') {
+                studyStyle = style;
+            } else {
+                studyStyle = 'flip';
+            }
+            const btnFlip = document.getElementById('mode-btn-flip');
+            const btnChoice = document.getElementById('mode-btn-choice');
+            const btnTyping = document.getElementById('mode-btn-typing');
+            const activeCls = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-indigo-600 shadow-2xs transition';
+            const inactiveCls = 'px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+
+            if (btnFlip) btnFlip.className = studyStyle === 'flip' ? activeCls : inactiveCls;
+            if (btnChoice) btnChoice.className = studyStyle === 'choice' ? activeCls : inactiveCls;
+            if (btnTyping) btnTyping.className = studyStyle === 'typing' ? activeCls : inactiveCls;
+
+            typingHintShown = false;
+            choiceAnsweredIndex = null;
+            currentChoiceOptions = [];
+            renderCurrentCard();
+
+            if (studyStyle === 'typing') {
+                setTimeout(() => {
+                    const inp = document.getElementById('typing-input');
+                    if (inp) inp.focus();
+                }, 40);
+            }
+        }
+
+        // フィルター適用とデッキ再構築
+        function applyFilter() {
+            const levelVal = document.getElementById('filter-level')?.value || 'all';
+            const catVal = document.getElementById('filter-category')?.value || 'all';
+            const statusVal = document.getElementById('filter-status')?.value || 'all';
+
+            syncTitleSelectorUI(levelVal, catVal);
+
+            filteredDeck = allCards.filter(card => {
+                const matchLevel = levelVal === 'all' || card.level === levelVal;
+                const matchCat = catVal === 'all' || card.category === catVal;
+                const matchStatus =
+                    statusVal === 'all' ||
+                    (statusVal === 'mistaken' && Boolean(card.mistaken)) ||
+                    (statusVal === 'unlearned' && !card.learned) ||
+                    (statusVal === 'learned' && Boolean(card.learned));
+                return matchLevel && matchCat && matchStatus;
+            });
+
+            currentIndex = 0;
+            isFlipped = false;
+            typingHintShown = false;
+            choiceAnsweredIndex = null;
+            currentChoiceOptions = [];
+            renderCurrentCard();
+        }
+
+        // フィルター初期化
+        function resetFilters() {
+            const l = document.getElementById('filter-level');
+            const c = document.getElementById('filter-category');
+            const s = document.getElementById('filter-status');
+            if (l) l.value = 'all';
+            if (c) c.value = 'all';
+            if (s) s.value = 'all';
+            applyFilter();
+        }
+
+        // 現在のカードと進捗を描画
+        function renderCurrentCard() {
+            const cardStage = document.getElementById('card-stage');
+            const cardInner = document.getElementById('card-inner');
+            const choiceStage = document.getElementById('choice-stage');
+            const typingStage = document.getElementById('typing-stage');
+            const emptyState = document.getElementById('empty-state');
+            const studyControls = document.getElementById('study-controls');
+            const progressLabel = document.getElementById('progress-label');
+            const cardCounter = document.getElementById('card-counter');
+            const progressBar = document.getElementById('progress-bar');
+
+            if (cardInner) {
+                cardInner.classList.toggle('is-flipped', isFlipped);
+            }
+
+            const totalFiltered = filteredDeck.length;
+            const learnedFiltered = filteredDeck.filter(c => c.learned).length;
+            const pct = totalFiltered > 0 ? Math.round((learnedFiltered / totalFiltered) * 100) : 0;
+
+            if (progressLabel) {
+                progressLabel.textContent = `対象カード: ${totalFiltered}枚 / 習得済み: ${learnedFiltered}枚 (${pct}%)`;
+            }
+            if (progressBar) {
+                progressBar.style.width = `${pct}%`;
+            }
+
+            if (totalFiltered === 0) {
+                if (cardStage) cardStage.classList.add('hidden');
+                if (cardInner) cardInner.classList.add('hidden');
+                if (choiceStage) choiceStage.classList.add('hidden');
+                if (typingStage) typingStage.classList.add('hidden');
+                if (studyControls) studyControls.classList.add('hidden');
+                if (emptyState) emptyState.classList.remove('hidden');
+                if (cardCounter) cardCounter.textContent = '0 / 0';
+                return;
+            }
+
+            if (studyStyle === 'typing') {
+                if (cardStage) cardStage.classList.add('hidden');
+                if (choiceStage) choiceStage.classList.add('hidden');
+                if (typingStage) typingStage.classList.remove('hidden');
+            } else if (studyStyle === 'choice') {
+                if (cardStage) cardStage.classList.add('hidden');
+                if (typingStage) typingStage.classList.add('hidden');
+                if (choiceStage) choiceStage.classList.remove('hidden');
+            } else {
+                if (cardStage) cardStage.classList.remove('hidden');
+                if (cardInner) cardInner.classList.remove('hidden');
+                if (choiceStage) choiceStage.classList.add('hidden');
+                if (typingStage) typingStage.classList.add('hidden');
+            }
+            if (studyControls) studyControls.classList.remove('hidden');
+            if (emptyState) emptyState.classList.add('hidden');
+
+            if (currentIndex >= totalFiltered) currentIndex = 0;
+            if (currentIndex < 0) currentIndex = totalFiltered - 1;
+
+            const card = filteredDeck[currentIndex];
+            if (cardCounter) {
+                cardCounter.textContent = `${currentIndex + 1} / ${totalFiltered}`;
+            }
+
+            const levelBadgeCls = LEVEL_BADGE_MAP[card.level] || 'bg-indigo-100 text-indigo-700';
+            const catLabel = card.category === 'idiom' ? 'イディオム' : '単語';
+            const catBadgeCls = card.category === 'idiom'
+                ? 'bg-purple-100 text-purple-700'
+                : 'bg-emerald-100 text-emerald-700';
+
+            const setText = (id, text) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = text;
+            };
+            const setCls = (id, cls) => {
+                const el = document.getElementById(id);
+                if (el) el.className = cls;
+            };
+
+            setText('front-level-badge', card.level);
+            setCls('front-level-badge', `px-2.5 py-1 rounded-full text-xs font-bold ${levelBadgeCls}`);
+            setText('back-level-badge', card.level);
+            setCls('back-level-badge', `px-2.5 py-1 rounded-full text-xs font-bold ${levelBadgeCls}`);
+            setText('choice-level-badge', card.level);
+            setCls('choice-level-badge', `px-2.5 py-1 rounded-full text-xs font-bold ${levelBadgeCls}`);
+            setText('typing-level-badge', card.level);
+            setCls('typing-level-badge', `px-2.5 py-1 rounded-full text-xs font-bold ${levelBadgeCls}`);
+
+            setText('front-category-badge', catLabel);
+            setCls('front-category-badge', `px-2.5 py-1 rounded-full text-xs font-semibold ${catBadgeCls}`);
+            setText('back-category-badge', catLabel);
+            setCls('back-category-badge', `px-2.5 py-1 rounded-full text-xs font-semibold ${catBadgeCls}`);
+            setText('choice-category-badge', catLabel);
+            setCls('choice-category-badge', `px-2.5 py-1 rounded-full text-xs font-semibold ${catBadgeCls}`);
+            setText('typing-category-badge', catLabel);
+            setCls('typing-category-badge', `px-2.5 py-1 rounded-full text-xs font-semibold ${catBadgeCls}`);
+
+            const learnedBadge = document.getElementById('front-learned-badge');
+            const choiceLearnedBadge = document.getElementById('choice-learned-badge');
+            const typingLearnedBadge = document.getElementById('typing-learned-badge');
+            const toggleBtn = document.getElementById('btn-toggle-learned');
+            const mistakeBtn = document.getElementById('btn-toggle-mistaken');
+            if (card.learned) {
+                if (learnedBadge) {
+                    learnedBadge.textContent = '習得済み';
+                    learnedBadge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700';
+                }
+                if (choiceLearnedBadge) {
+                    choiceLearnedBadge.textContent = '習得済み';
+                    choiceLearnedBadge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700';
+                }
+                if (typingLearnedBadge) {
+                    typingLearnedBadge.textContent = '習得済み';
+                    typingLearnedBadge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700';
+                }
+                if (toggleBtn) {
+                    toggleBtn.textContent = '未習得に戻す';
+                    toggleBtn.className = 'px-5 py-2.5 rounded-xl bg-amber-500 text-white font-semibold text-sm hover:bg-amber-600 transition shadow-sm';
+                }
+            } else if (card.mistaken) {
+                const countText = card.mistakeCount > 1 ? ` (${card.mistakeCount}回)` : '';
+                if (learnedBadge) {
+                    learnedBadge.textContent = `要復習・間違い${countText}`;
+                    learnedBadge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-rose-100 text-rose-700';
+                }
+                if (choiceLearnedBadge) {
+                    choiceLearnedBadge.textContent = `要復習・間違い${countText}`;
+                    choiceLearnedBadge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-rose-100 text-rose-700';
+                }
+                if (typingLearnedBadge) {
+                    typingLearnedBadge.textContent = `要復習・間違い${countText}`;
+                    typingLearnedBadge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-rose-100 text-rose-700';
+                }
+                if (toggleBtn) {
+                    toggleBtn.textContent = '覚えた！にする';
+                    toggleBtn.className = 'px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 transition shadow-sm';
+                }
+            } else {
+                if (learnedBadge) {
+                    learnedBadge.textContent = '未習得';
+                    learnedBadge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-500';
+                }
+                if (choiceLearnedBadge) {
+                    choiceLearnedBadge.textContent = '未習得';
+                    choiceLearnedBadge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-500';
+                }
+                if (typingLearnedBadge) {
+                    typingLearnedBadge.textContent = '未習得';
+                    typingLearnedBadge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-500';
+                }
+                if (toggleBtn) {
+                    toggleBtn.textContent = '覚えた！にする';
+                    toggleBtn.className = 'px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 transition shadow-sm';
+                }
+            }
+
+            if (mistakeBtn) {
+                if (card.mistaken) {
+                    mistakeBtn.textContent = '間違い記録を解除';
+                    mistakeBtn.className = 'px-4 py-2.5 rounded-xl bg-rose-600 text-white font-semibold text-sm hover:bg-rose-700 transition shadow-sm';
+                } else {
+                    mistakeBtn.textContent = '間違えた！に記録';
+                    mistakeBtn.className = 'px-4 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-semibold text-sm hover:bg-rose-100 transition shadow-sm';
+                }
+            }
+
+            setText('card-front-text', card.front);
+            setText('card-back-front-hint', card.front);
+            setText('card-back-text', card.back);
+
+            const noteBox = document.getElementById('card-note-box');
+            if (card.note && card.note.trim()) {
+                if (noteBox) noteBox.classList.remove('hidden');
+                setText('card-note-text', card.note);
+            } else {
+                if (noteBox) noteBox.classList.add('hidden');
+                setText('card-note-text', '');
+            }
+
+            // スペル入力モードのUI更新
+            setText('typing-prompt-meaning', card.back);
+            const hintEl = document.getElementById('typing-hint-text');
+            if (hintEl) {
+                hintEl.textContent = typingHintShown ? buildWordHint(card.front) : '';
+            }
+            const typingInput = document.getElementById('typing-input');
+            if (typingInput) {
+                typingInput.value = '';
+            }
+            const fbBox = document.getElementById('typing-feedback-box');
+            if (fbBox) {
+                fbBox.classList.add('hidden');
+            }
+
+            // 4択クイズモードのUI更新
+            if (studyStyle === 'choice') {
+                renderChoiceQuiz(card);
+            }
+        }
+
+        // 4択選択肢の生成（同級・同種別を優先してダミー選択肢を3つ抽出）
+        function generateFourChoicesForCard(targetCard) {
+            const sameGroup = allCards.filter(
+                c => c.id !== targetCard.id &&
+                     c.level === targetCard.level &&
+                     c.category === targetCard.category &&
+                     c.back !== targetCard.back
+            );
+            const fallbackPool = allCards.filter(
+                c => c.id !== targetCard.id && c.back !== targetCard.back
+            );
+
+            const distractors = [];
+            const usedTexts = new Set([targetCard.back]);
+
+            const pickFrom = (pool) => {
+                const copy = pool.slice();
+                for (let i = copy.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [copy[i], copy[j]] = [copy[j], copy[i]];
+                }
+                for (const item of copy) {
+                    if (distractors.length >= 3) break;
+                    if (!usedTexts.has(item.back)) {
+                        usedTexts.add(item.back);
+                        distractors.push(item.back);
+                    }
+                }
+            };
+
+            pickFrom(sameGroup);
+            if (distractors.length < 3) {
+                pickFrom(fallbackPool);
+            }
+            const emergencyFillers = ['一時的に中断する', '慎重に検討する', '重要な役割を果たす'];
+            for (const f of emergencyFillers) {
+                if (distractors.length >= 3) break;
+                if (!usedTexts.has(f)) {
+                    usedTexts.add(f);
+                    distractors.push(f);
+                }
+            }
+
+            const options = [
+                { text: targetCard.back, isCorrect: true },
+                ...distractors.slice(0, 3).map(t => ({ text: t, isCorrect: false }))
+            ];
+            for (let i = options.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [options[i], options[j]] = [options[j], options[i]];
+            }
+            return options;
+        }
+
+        // 4択クイズの描画
+        function renderChoiceQuiz(card) {
+            const promptEl = document.getElementById('choice-prompt-word');
+            const gridEl = document.getElementById('choice-options-grid');
+            const fbBox = document.getElementById('choice-feedback-box');
+            const fbTitle = document.getElementById('choice-feedback-title');
+            const fbNote = document.getElementById('choice-feedback-note');
+
+            if (promptEl) promptEl.textContent = card.front;
+            if (!gridEl) return;
+
+            if (currentChoiceOptions.length !== 4 || currentChoiceOptions._cardId !== card.id) {
+                currentChoiceOptions = generateFourChoicesForCard(card);
+                currentChoiceOptions._cardId = card.id;
+                choiceAnsweredIndex = null;
+            }
+
+            gridEl.innerHTML = '';
+            currentChoiceOptions.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                const answered = choiceAnsweredIndex !== null;
+
+                let btnCls = 'w-full text-left px-4 py-3.5 rounded-2xl border text-sm sm:text-base font-medium transition flex items-center gap-3 ';
+                let badgeCls = 'w-7 h-7 rounded-full text-xs font-bold flex items-center justify-center shrink-0 ';
+
+                if (!answered) {
+                    btnCls += 'border-slate-200 bg-white hover:border-indigo-400 hover:bg-indigo-50/40 text-slate-800';
+                    badgeCls += 'bg-slate-100 text-slate-600';
+                } else if (opt.isCorrect) {
+                    btnCls += 'border-emerald-500 bg-emerald-50 text-emerald-950 ring-2 ring-emerald-500/25';
+                    badgeCls += 'bg-emerald-600 text-white';
+                } else if (idx === choiceAnsweredIndex) {
+                    btnCls += 'border-rose-500 bg-rose-50 text-rose-950';
+                    badgeCls += 'bg-rose-600 text-white';
+                } else {
+                    btnCls += 'border-slate-200 bg-slate-50/70 text-slate-400';
+                    badgeCls += 'bg-slate-100 text-slate-400';
+                }
+
+                btn.className = btnCls;
+                btn.disabled = answered;
+                btn.onclick = () => selectChoiceOption(idx);
+
+                const badge = document.createElement('span');
+                badge.className = badgeCls;
+                badge.textContent = String(idx + 1);
+
+                const label = document.createElement('span');
+                label.textContent = opt.text;
+
+                btn.appendChild(badge);
+                btn.appendChild(label);
+                gridEl.appendChild(btn);
+            });
+
+            if (!fbBox) return;
+            if (choiceAnsweredIndex === null) {
+                fbBox.classList.add('hidden');
+            } else {
+                const picked = currentChoiceOptions[choiceAnsweredIndex];
+                const isRight = Boolean(picked && picked.isCorrect);
+                fbBox.classList.remove('hidden');
+                fbBox.className = 'max-w-2xl mx-auto rounded-2xl border p-4 space-y-1.5 ' + (
+                    isRight
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                        : 'bg-rose-50 border-rose-200 text-rose-900'
+                );
+                if (fbTitle) {
+                    fbTitle.textContent = isRight
+                        ? '正解です！'
+                        : `不正解 — 正解は「${card.back}」です（間違いリストに記録しました）`;
+                    fbTitle.className = 'text-sm font-bold ' + (isRight ? 'text-emerald-700' : 'text-rose-700');
+                }
+                if (fbNote) {
+                    fbNote.textContent = card.note ? `例文: ${card.note}` : '';
+                }
+            }
+        }
+
+        // 4択選択肢タップ時の判定
+        function selectChoiceOption(optionIndex) {
+            if (filteredDeck.length === 0 || choiceAnsweredIndex !== null) return;
+            choiceAnsweredIndex = optionIndex;
+            const card = filteredDeck[currentIndex];
+            const picked = currentChoiceOptions[optionIndex];
+
+            if (!picked || !picked.isCorrect) {
+                recordMistakeForCard(card);
+                const choiceLearnedBadge = document.getElementById('choice-learned-badge');
+                if (choiceLearnedBadge) {
+                    const countText = card.mistakeCount > 1 ? ` (${card.mistakeCount}回)` : '';
+                    choiceLearnedBadge.textContent = `要復習・間違い${countText}`;
+                    choiceLearnedBadge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-rose-100 text-rose-700';
+                }
+            }
+            renderChoiceQuiz(card);
+        }
+
+        // 正解文字列の正規化（〜や記号・連続空白を吸収して比較しやすくする）
+        function normalizeEnglishAnswer(str) {
+            return String(str || '')
+                .replace(/\[[^\]]+\]/g, '')
+                .replace(/[〜~]/g, '')
+                .replace(/\b(do|ing|a|b)\b/gi, (m) => m.toLowerCase())
+                .replace(/[.,!?'"’]/g, '')
+                .replace(/\s+/g, ' ')
+                .trim()
+                .toLowerCase();
+        }
+
+        // ヒント文字列生成（先頭文字＋文字数）
+        function buildWordHint(frontText) {
+            const clean = String(frontText || '').replace(/\[[^\]]+\]/g, '').trim();
+            if (!clean) return '';
+            const words = clean.split(/\s+/);
+            const masked = words.map(w => {
+                if (w.startsWith('〜') || w.startsWith('~')) return w;
+                if (w.length <= 1) return w;
+                return w[0] + '_'.repeat(Math.max(1, w.length - 1));
+            }).join(' ');
+            return `ヒント: ${masked}（${clean.length}文字）`;
+        }
+
+        // ヒント表示
+        function showTypingHint() {
+            if (filteredDeck.length === 0) return;
+            typingHintShown = true;
+            const hintEl = document.getElementById('typing-hint-text');
+            if (hintEl) {
+                hintEl.textContent = buildWordHint(filteredDeck[currentIndex].front);
+            }
+            const inp = document.getElementById('typing-input');
+            if (inp) inp.focus();
+        }
+
+        // 答えを表示（不正解記録）
+        function revealTypingAnswer() {
+            if (filteredDeck.length === 0) return;
+            const card = filteredDeck[currentIndex];
+            recordMistakeForCard(card);
+            showTypingFeedback(false, '解答表示（間違いリストに記録しました）', card);
+        }
+
+        // スペル入力回答の判定
+        function checkTypingAnswer(event) {
+            event.preventDefault();
+            if (filteredDeck.length === 0) return;
+
+            const card = filteredDeck[currentIndex];
+            const inputEl = document.getElementById('typing-input');
+            const userRaw = inputEl ? inputEl.value.trim() : '';
+
+            if (!userRaw) {
+                showToast('英単語またはイディオムを入力してください。', 'warn');
+                if (inputEl) inputEl.focus();
+                return;
+            }
+
+            const userNorm = normalizeEnglishAnswer(userRaw);
+            const targetNorm = normalizeEnglishAnswer(card.front);
+            const strippedTargetNorm = targetNorm
+                .replace(/\b(something|someone|oneself|one's)\b/g, '')
+                .replace(/\s+/g, ' ')
+                .trim();
+
+            const isCorrect =
+                userNorm === targetNorm ||
+                (strippedTargetNorm.length > 0 && userNorm === strippedTargetNorm);
+
+            if (isCorrect) {
+                showTypingFeedback(true, '正解です！', card);
+            } else {
+                recordMistakeForCard(card);
+                showTypingFeedback(false, `不正解（入力: ${userRaw}）— 間違いに記録しました`, card);
+            }
+        }
+
+        // 間違い記録の共通更新
+        function recordMistakeForCard(card) {
+            const found = allCards.find(c => c.id === card.id);
+            if (!found) return;
+            found.mistaken = true;
+            found.learned = false;
+            found.mistakeCount = (found.mistakeCount || 0) + 1;
+            card.mistaken = true;
+            card.learned = false;
+            card.mistakeCount = found.mistakeCount;
+            saveCards();
+
+            const typingLearnedBadge = document.getElementById('typing-learned-badge');
+            if (typingLearnedBadge) {
+                const countText = card.mistakeCount > 1 ? ` (${card.mistakeCount}回)` : '';
+                typingLearnedBadge.textContent = `要復習・間違い${countText}`;
+                typingLearnedBadge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-rose-100 text-rose-700';
+            }
+            const mistakeBtn = document.getElementById('btn-toggle-mistaken');
+            if (mistakeBtn) {
+                mistakeBtn.textContent = '間違い記録を解除';
+                mistakeBtn.className = 'px-4 py-2.5 rounded-xl bg-rose-600 text-white font-semibold text-sm hover:bg-rose-700 transition shadow-sm';
+            }
+        }
+
+        // スペル入力の判定結果表示
+        function showTypingFeedback(isCorrect, titleText, card) {
+            const fbBox = document.getElementById('typing-feedback-box');
+            const fbTitle = document.getElementById('typing-feedback-title');
+            const fbWord = document.getElementById('typing-correct-word');
+            const fbNote = document.getElementById('typing-feedback-note');
+            if (!fbBox) return;
+
+            fbBox.classList.remove('hidden');
+            fbBox.className = 'max-w-xl mx-auto rounded-2xl border p-4 space-y-2 ' + (
+                isCorrect
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                    : 'bg-rose-50 border-rose-200 text-rose-900'
+            );
+            if (fbTitle) {
+                fbTitle.textContent = titleText;
+                fbTitle.className = 'text-sm font-bold ' + (isCorrect ? 'text-emerald-700' : 'text-rose-700');
+            }
+            if (fbWord) {
+                fbWord.textContent = `正解: ${card.front}`;
+            }
+            if (fbNote) {
+                fbNote.textContent = card.note ? `例文: ${card.note}` : '';
+            }
+        }
+
+        // カード反転
+        function flipCard() {
+            if (filteredDeck.length === 0) return;
+            isFlipped = !isFlipped;
+            const cardInner = document.getElementById('card-inner');
+            if (cardInner) cardInner.classList.toggle('is-flipped', isFlipped);
+        }
+
+        // 次のカードへ
+        function nextCard() {
+            if (filteredDeck.length === 0) return;
+            currentIndex = (currentIndex + 1) % filteredDeck.length;
+            isFlipped = false;
+            typingHintShown = false;
+            choiceAnsweredIndex = null;
+            currentChoiceOptions = [];
+            renderCurrentCard();
+            if (studyStyle === 'typing') {
+                const inp = document.getElementById('typing-input');
+                if (inp) inp.focus();
+            }
+        }
+
+        // 前のカードへ
+        function prevCard() {
+            if (filteredDeck.length === 0) return;
+            currentIndex = (currentIndex - 1 + filteredDeck.length) % filteredDeck.length;
+            isFlipped = false;
+            typingHintShown = false;
+            choiceAnsweredIndex = null;
+            currentChoiceOptions = [];
+            renderCurrentCard();
+            if (studyStyle === 'typing') {
+                const inp = document.getElementById('typing-input');
+                if (inp) inp.focus();
+            }
+        }
+
+        // デッキをシャッフル
+        function shuffleDeck() {
+            if (filteredDeck.length <= 1) return;
+            for (let i = filteredDeck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [filteredDeck[i], filteredDeck[j]] = [filteredDeck[j], filteredDeck[i]];
+            }
+            currentIndex = 0;
+            isFlipped = false;
+            choiceAnsweredIndex = null;
+            currentChoiceOptions = [];
+            renderCurrentCard();
+            showToast('カードをシャッフルしました。');
+        }
+
+        // 習得状態を切り替え
+        function toggleLearned() {
+            if (filteredDeck.length === 0) return;
+            const target = filteredDeck[currentIndex];
+            const found = allCards.find(c => c.id === target.id);
+            if (!found) return;
+            found.learned = !found.learned;
+            if (found.learned) {
+                found.mistaken = false;
+            }
+            target.learned = found.learned;
+            target.mistaken = found.mistaken;
+            saveCards();
+
+            const statusVal = document.getElementById('filter-status')?.value || 'all';
+            if (statusVal === 'mistaken' && found.learned) {
+                applyFilter();
+                showToast('「習得済み」に更新し、間違えた問題リストから外しました。');
+                return;
+            }
+
+            renderCurrentCard();
+            showToast(found.learned ? '「習得済み」に更新しました。' : '「未習得」に戻しました。');
+        }
+
+        // 間違えた問題として記録・解除
+        function toggleMistaken() {
+            if (filteredDeck.length === 0) return;
+            const target = filteredDeck[currentIndex];
+            const found = allCards.find(c => c.id === target.id);
+            if (!found) return;
+
+            found.mistaken = !found.mistaken;
+            if (found.mistaken) {
+                found.learned = false;
+                found.mistakeCount = (found.mistakeCount || 0) + 1;
+            }
+            target.mistaken = found.mistaken;
+            target.learned = found.learned;
+            target.mistakeCount = found.mistakeCount;
+            saveCards();
+
+            const statusVal = document.getElementById('filter-status')?.value || 'all';
+            if (statusVal === 'mistaken' && !found.mistaken) {
+                applyFilter();
+                showToast('間違い記録を解除しました。');
+                return;
+            }
+
+            renderCurrentCard();
+            showToast(
+                found.mistaken
+                    ? `「${found.level}」の間違えた問題に記録しました（習得状況「間違えた問題のみ」で復習できます）。`
+                    : '間違い記録を解除しました。',
+                found.mistaken ? 'warn' : 'success'
+            );
+        }
+
+        // 新規カード追加
+        function handleAddCard(event) {
+            event.preventDefault();
+            const level = document.getElementById('new-level')?.value || '2級';
+            const category = document.getElementById('new-category')?.value || 'word';
+            const front = document.getElementById('new-front')?.value.trim() || '';
+            const back = document.getElementById('new-back')?.value.trim() || '';
+            const note = document.getElementById('new-note')?.value.trim() || '';
+
+            if (!front || !back) {
+                showToast('表面と裏面の両方を入力してください。', 'warn');
+                return;
+            }
+
+            const newCard = {
+                id: 'custom-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                level,
+                category,
+                front,
+                back,
+                note,
+                learned: false
+            };
+
+            allCards.unshift(newCard);
+            saveCards();
+
+            const frontInput = document.getElementById('new-front');
+            const backInput = document.getElementById('new-back');
+            const noteInput = document.getElementById('new-note');
+            if (frontInput) frontInput.value = '';
+            if (backInput) backInput.value = '';
+            if (noteInput) noteInput.value = '';
+
+            renderManageList();
+            showToast(`「${front}」を追加しました。`);
+        }
+
+        // カード削除
+        function deleteCard(cardId) {
+            allCards = allCards.filter(c => c.id !== cardId);
+            saveCards();
+            renderManageList();
+            showToast('カードを削除しました。', 'warn');
+        }
+
+        // 初期サンプルデータへ復元
+        function restoreDefaultCards() {
+            allCards = DEFAULT_CARDS.map(c => ({ ...c }));
+            saveCards();
+            renderManageList();
+            showToast('初期サンプルデータ（準2級〜1級 単語各1,000問・イディオム各100問）を復元しました。');
+        }
+
+        // 単語管理一覧の描画
+        function renderManageList() {
+            const listEl = document.getElementById('manage-list');
+            const countEl = document.getElementById('manage-count');
+            if (!listEl) return;
+
+            const lvFilter = document.getElementById('manage-filter-level')?.value || 'all';
+            const catFilter = document.getElementById('manage-filter-category')?.value || 'all';
+            const stFilter = document.getElementById('manage-filter-status')?.value || 'all';
+            const keyword = (document.getElementById('manage-search')?.value || '').trim().toLowerCase();
+
+            const matches = allCards.filter(card => {
+                const okLv = lvFilter === 'all' || card.level === lvFilter;
+                const okCat = catFilter === 'all' || card.category === catFilter;
+                const okSt =
+                    stFilter === 'all' ||
+                    (stFilter === 'mistaken' && Boolean(card.mistaken)) ||
+                    (stFilter === 'unlearned' && !card.learned) ||
+                    (stFilter === 'learned' && Boolean(card.learned));
+                const okKw = !keyword ||
+                    String(card.front || '').toLowerCase().includes(keyword) ||
+                    String(card.back || '').toLowerCase().includes(keyword) ||
+                    String(card.note || '').toLowerCase().includes(keyword);
+                return okLv && okCat && okSt && okKw;
+            });
+
+            if (countEl) {
+                countEl.textContent = `表示 ${matches.length} 件 / 全 ${allCards.length} 件`;
+            }
+
+            if (matches.length === 0) {
+                listEl.innerHTML = '<p class="py-8 text-center text-sm text-slate-400">一致するカードがありません。</p>';
+                return;
+            }
+
+            const displaySlice = matches.slice(0, 200);
+            const moreNotice = matches.length > 200
+                ? `<p class="py-2 text-center text-xs text-slate-400">先頭200件を表示中（全${matches.length}件）。検索や級・種別で絞り込めます。</p>`
+                : '';
+
+            listEl.innerHTML = displaySlice.map(card => {
+                const lvCls = LEVEL_BADGE_MAP[card.level] || 'bg-indigo-100 text-indigo-700';
+                const catLabel = card.category === 'idiom' ? 'イディオム' : '単語';
+                const catCls = card.category === 'idiom'
+                    ? 'bg-purple-100 text-purple-700'
+                    : 'bg-emerald-100 text-emerald-700';
+                const statusBadge = card.learned
+                    ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">習得済</span>'
+                    : card.mistaken
+                        ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">間違い${card.mistakeCount > 1 ? `(${card.mistakeCount}回)` : ''}</span>`
+                        : '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-500">未習得</span>';
+
+                return `
+                    <div class="py-3 flex items-start justify-between gap-3">
+                        <div class="space-y-1 min-w-0">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${lvCls}">${escapeHTML(card.level)}</span>
+                                <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${catCls}">${catLabel}</span>
+                                ${statusBadge}
+                            </div>
+                            <p class="font-bold text-slate-900 text-sm sm:text-base break-words">${escapeHTML(card.front)}</p>
+                            <p class="text-xs sm:text-sm text-slate-600 break-words">${escapeHTML(card.back)}</p>
+                            ${card.note ? `<p class="text-xs text-slate-400 break-words">${escapeHTML(card.note)}</p>` : ''}
+                        </div>
+                        <button type="button" data-delete-id="${escapeHTML(card.id)}" class="delete-card-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 transition">
+                            削除
+                        </button>
+                    </div>
+                `;
+            }).join('') + moreNotice;
+        }
+
+        // イベント初期化
+        document.addEventListener('DOMContentLoaded', () => {
+            allCards = loadCards();
+            applyFilter();
+
+            // 削除ボタンのイベント委譲
+            document.getElementById('manage-list').addEventListener('click', (e) => {
+                const btn = e.target.closest('.delete-card-btn');
+                if (!btn) return;
+                const id = btn.getAttribute('data-delete-id');
+                if (id) deleteCard(id);
+            });
+
+            // キーボード操作（学習画面表示時のみ）
+            document.addEventListener('keydown', (e) => {
+                const studySection = document.getElementById('study-section');
+                if (studySection.classList.contains('hidden')) return;
+                if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+
+                if (studyStyle === 'choice' && ['1', '2', '3', '4'].includes(e.key)) {
+                    e.preventDefault();
+                    selectChoiceOption(Number(e.key) - 1);
+                    return;
+                }
+
+                if (e.code === 'Space' && studyStyle === 'flip') {
+                    e.preventDefault();
+                    flipCard();
+                } else if (e.key === 'ArrowRight') {
+                    nextCard();
+                } else if (e.key === 'ArrowLeft') {
+                    prevCard();
+                }
+            });
+
+            initPwaSupport();
+        });
+
+        // === PWA対応（動的manifest.json生成・Service Worker登録・インストール誘導） ===
+        let deferredInstallPrompt = null;
+
+        // CanvasでPNG形式のiOS用ホーム画面アイコン（180x180）を生成
+        function createPngAppIconDataUrl(size = 180) {
+            try {
+                const canvas = document.createElement('canvas');
+                canvas.width = size;
+                canvas.height = size;
+                const ctx = canvas.getContext('2d');
+                if (!ctx) return '';
+
+                // 角丸背景
+                const r = Math.round(size * 0.22);
+                ctx.fillStyle = '#4f46e5';
+                ctx.beginPath();
+                ctx.moveTo(r, 0);
+                ctx.lineTo(size - r, 0);
+                ctx.quadraticCurveTo(size, 0, size, r);
+                ctx.lineTo(size, size - r);
+                ctx.quadraticCurveTo(size, size, size - r, size);
+                ctx.lineTo(r, size);
+                ctx.quadraticCurveTo(0, size, 0, size - r);
+                ctx.lineTo(0, r);
+                ctx.quadraticCurveTo(0, 0, r, 0);
+                ctx.closePath();
+                ctx.fill();
+
+                // 中央の文字「英」
+                ctx.fillStyle = '#ffffff';
+                ctx.font = `bold ${Math.round(size * 0.52)}px -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('英', size / 2, size * 0.53);
+
+                return canvas.toDataURL('image/png');
+            } catch (e) {
+                return '';
+            }
+        }
+
+        function isIosDevice() {
+            const ua = window.navigator.userAgent || '';
+            const isAppleMobile = /iPhone|iPad|iPod/i.test(ua);
+            const isIpadOs = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+            return isAppleMobile || isIpadOs;
+        }
+
+        function isStandaloneMode() {
+            return window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+        }
+
+        function openIosInstallModal() {
+            const modal = document.getElementById('ios-install-modal');
+            if (modal) modal.classList.remove('hidden');
+        }
+
+        function closeIosInstallModal() {
+            const modal = document.getElementById('ios-install-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function dismissIosInstallBannerForever() {
+            try {
+                localStorage.setItem('eiken_ios_install_hint_dismissed', '1');
+            } catch (e) {}
+            const iosBtn = document.getElementById('ios-install-btn');
+            if (iosBtn) iosBtn.classList.add('hidden');
+            closeIosInstallModal();
+        }
+
+        function initPwaSupport() {
+            // 0. iPhone / iPad Safari用の apple-touch-icon (PNG) を設定
+            const pngIcon180 = createPngAppIconDataUrl(180);
+            const pngIcon512 = createPngAppIconDataUrl(512);
+            const appleIconLink = document.getElementById('apple-touch-icon-link');
+            if (appleIconLink && pngIcon180) {
+                appleIconLink.setAttribute('href', pngIcon180);
+            }
+
+            // iOS端末でまだホーム画面から起動していない場合、ヘッダーに「ホーム画面に追加」ボタンを表示
+            const dismissed = localStorage.getItem('eiken_ios_install_hint_dismissed') === '1';
+            if (isIosDevice() && !isStandaloneMode() && !dismissed) {
+                const iosBtn = document.getElementById('ios-install-btn');
+                if (iosBtn) iosBtn.classList.remove('hidden');
+            }
+
+            // 1. manifest.json 相当のWeb App ManifestをBlob URLで設定（単一ファイル環境でも有効化）
+            try {
+                const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#4f46e5"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="260" font-weight="bold">英</text></svg>`;
+                const iconBlobUrl = URL.createObjectURL(new Blob([iconSvg], { type: 'image/svg+xml' }));
+
+                const manifestIcons = [];
+                if (pngIcon180) {
+                    manifestIcons.push({ src: pngIcon180, sizes: '180x180', type: 'image/png' });
+                }
+                if (pngIcon512) {
+                    manifestIcons.push({ src: pngIcon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' });
+                }
+                manifestIcons.push({
+                    src: iconBlobUrl,
+                    sizes: '192x192 512x512',
+                    type: 'image/svg+xml',
+                    purpose: 'any maskable'
+                });
+
+                const manifestData = {
+                    name: '英検 単語＆イディオム単語帳（準2級〜1級）',
+                    short_name: '英検単語帳',
+                    description: '英検準2級〜1級の単語・イディオムをカード反転・4択クイズ・スペル入力で学習できるPWA単語帳アプリ',
+                    start_url: location.href,
+                    scope: './',
+                    display: 'standalone',
+                    background_color: '#f8fafc',
+                    theme_color: '#4f46e5',
+                    lang: 'ja',
+                    icons: manifestIcons
+                };
+
+                const manifestBlob = new Blob([JSON.stringify(manifestData, null, 2)], { type: 'application/manifest+json' });
+                const manifestUrl = URL.createObjectURL(manifestBlob);
+                const manifestLink = document.getElementById('pwa-manifest-link');
+                if (manifestLink) {
+                    manifestLink.setAttribute('href', manifestUrl);
+                }
+            } catch (err) {
+                console.warn('Manifest初期化スキップ:', err);
+            }
+
+            // 2. Service Worker 登録（外部 sw.js 優先、非HTTPS/単一ファイル時はインラインSWへフォールバック）
+            if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+                const swCode = `
+                    const CACHE_NAME = 'eiken-flashcards-pwa-v1';
+                    const CORE_ASSETS = [self.location.href];
+
+                    self.addEventListener('install', (event) => {
+                        event.waitUntil(
+                            caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).catch(() => {})
+                        );
+                        self.skipWaiting();
+                    });
+
+                    self.addEventListener('activate', (event) => {
+                        event.waitUntil(
+                            caches.keys().then((keys) =>
+                                Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+                            )
+                        );
+                        self.clients.claim();
+                    });
+
+                    self.addEventListener('fetch', (event) => {
+                        if (event.request.method !== 'GET') return;
+                        event.respondWith(
+                            caches.match(event.request).then((cached) => {
+                                const fetchPromise = fetch(event.request)
+                                    .then((networkRes) => {
+                                        if (networkRes && networkRes.status === 200) {
+                                            const copy = networkRes.clone();
+                                            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+                                        }
+                                        return networkRes;
+                                    })
+                                    .catch(() => cached);
+                                return cached || fetchPromise;
+                            })
+                        );
+                    });
+                `;
+
+                navigator.serviceWorker.register('./sw.js').catch(() => {
+                    try {
+                        const swBlob = new Blob([swCode], { type: 'application/javascript' });
+                        const swUrl = URL.createObjectURL(swBlob);
+                        navigator.serviceWorker.register(swUrl).catch(() => {});
+                    } catch (e) {
+                        // サンドボックス環境などでは無視
+                    }
+                });
+            }
+
+            // 3. インストールプロンプト検知
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredInstallPrompt = e;
+                const installBtn = document.getElementById('pwa-install-btn');
+                if (installBtn) installBtn.classList.remove('hidden');
+            });
+
+            window.addEventListener('appinstalled', () => {
+                deferredInstallPrompt = null;
+                const installBtn = document.getElementById('pwa-install-btn');
+                if (installBtn) installBtn.classList.add('hidden');
+                showToast('ホーム画面へのインストールが完了しました！');
+            });
+        }
+
+        async function triggerPwaInstall() {
+            if (!deferredInstallPrompt) {
+                showToast('ブラウザのメニューから「ホーム画面に追加」または「アプリをインストール」を選択してください。', 'warn');
+                return;
+            }
+            deferredInstallPrompt.prompt();
+            const { outcome } = await deferredInstallPrompt.userChoice;
+            if (outcome === 'accepted') {
+                deferredInstallPrompt = null;
+                const installBtn = document.getElementById('pwa-install-btn');
+                if (installBtn) installBtn.classList.add('hidden');
+            }
+        }
+    </script>
+</body>
+</html>

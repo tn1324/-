@@ -1,4 +1,17 @@
-<!DOCTYPE html>
+const newCards = validItems.map((item, idx) => ({
+                id: 'ocr-card-' + Date.now() + '-' + idx + '-' + Math.random().toString(36).slice(2, 5),
+                level: item.level,
+                category: item.category,
+                front: item.front.trim(),
+                back: item.back.trim(),
+                note: item.note.trim(),
+                learned: false
+            }));
+
+            allCards = [...newCards, ...allCards];
+            saveCards();
+            clearOcrResults();
+            renderManageList();<!DOCTYPE html>
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
@@ -2151,3 +2164,15 @@
             renderManageList();
             showToast(`「${item.front.trim()}」を単語帳に追加しました。`);
         }
+
+        function addAllOcrCards() {
+            const validItems = ocrGeneratedCandidates.filter(c => c.front.trim() && c.back.trim());
+            if (validItems.length === 0) {
+                showToast('追加できる有効な問題候補がありません。', 'warn');
+                return;
+            }
+            showToast(`${newCards.length}件のカードを単語帳に一括追加しました！`);
+        }
+    </script>
+</body>
+</html>

@@ -1,17 +1,4 @@
-const newCards = validItems.map((item, idx) => ({
-                id: 'ocr-card-' + Date.now() + '-' + idx + '-' + Math.random().toString(36).slice(2, 5),
-                level: item.level,
-                category: item.category,
-                front: item.front.trim(),
-                back: item.back.trim(),
-                note: item.note.trim(),
-                learned: false
-            }));
-
-            allCards = [...newCards, ...allCards];
-            saveCards();
-            clearOcrResults();
-            renderManageList();<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
@@ -2171,6 +2158,21 @@ const newCards = validItems.map((item, idx) => ({
                 showToast('追加できる有効な問題候補がありません。', 'warn');
                 return;
             }
+
+            const newCards = validItems.map((item, idx) => ({
+                id: 'ocr-card-' + Date.now() + '-' + idx + '-' + Math.random().toString(36).slice(2, 5),
+                level: item.level,
+                category: item.category,
+                front: item.front.trim(),
+                back: item.back.trim(),
+                note: item.note.trim(),
+                learned: false
+            }));
+
+            allCards = [...newCards, ...allCards];
+            saveCards();
+            clearOcrResults();
+            renderManageList();
             showToast(`${newCards.length}件のカードを単語帳に一括追加しました！`);
         }
     </script>

@@ -434,13 +434,123 @@
 
                     <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
                         <button type="button" onclick="restoreDefaultCards()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 text-xs sm:text-sm font-semibold hover:bg-slate-50 transition">
-                            初期サンプルデータ（準2級〜1級 単語各1000問・イディオム各100問）に戻す
+                            登録カードをすべて削除（0問にリセット）
                         </button>
                         <button type="submit" class="px-6 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 transition shadow-sm">
                             カードを追加する
                         </button>
                     </div>
                 </form>
+            </div>
+
+            <!-- カメラ・画像から文字を読み取って自動問題作成 -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
+                <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-700">AIカメラ読取</span>
+                            <h2 class="text-base sm:text-lg font-bold text-slate-900">カメラで文字を読み取って自動問題作成</h2>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-1">
+                            単語帳・問題集・ノートをカメラで撮影（または画像選択）すると、AIが文字を読み取り、英単語・イディオム・日本語訳・例文のカードを自動作成します。
+                        </p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="ocr-default-level" class="block text-xs font-semibold text-slate-600 mb-1">作成するカードの英検レベル</label>
+                        <select id="ocr-default-level" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="準2級">準2級</option>
+                            <option value="2級">2級</option>
+                            <option value="準1級">準1級</option>
+                            <option value="1級">1級</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="ocr-default-category" class="block text-xs font-semibold text-slate-600 mb-1">種別の判定方法</label>
+                        <select id="ocr-default-category" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="auto">自動判定（単語 / イディオム）</option>
+                            <option value="word">すべて「単語」として作成</option>
+                            <option value="idiom">すべて「イディオム」として作成</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- カメラ起動＆画像ファイル選択ボタン -->
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <button id="btn-open-camera" type="button" onclick="openCameraStream()" class="px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-xs sm:text-sm font-semibold hover:bg-indigo-700 transition shadow-sm inline-flex items-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h2l1.5-2h7L17 7h2a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><circle cx="12" cy="13" r="3"/></svg>
+                        カメラを起動して撮影
+                    </button>
+
+                    <label for="ocr-image-input" class="cursor-pointer px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold transition inline-flex items-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                        端末のカメラ / 写真ライブラリから選択
+                    </label>
+                    <input id="ocr-image-input" type="file" accept="image/*" capture="environment" onchange="handleOcrImageFile(event)" class="hidden">
+                </div>
+
+                <!-- ライブカメラプレビュー -->
+                <div id="camera-live-box" class="hidden rounded-2xl border border-slate-300 bg-slate-900 overflow-hidden space-y-3 p-3">
+                    <video id="camera-video" autoplay playsinline muted class="w-full max-h-72 object-contain rounded-xl bg-black mx-auto"></video>
+                    <div class="flex items-center justify-center gap-3">
+                        <button type="button" onclick="captureCameraFrame()" class="px-5 py-2 rounded-xl bg-emerald-500 text-white text-sm font-bold hover:bg-emerald-600 transition shadow">
+                            シャッターを切る（読取開始）
+                        </button>
+                        <button type="button" onclick="stopCameraStream()" class="px-4 py-2 rounded-xl bg-slate-700 text-slate-200 text-xs sm:text-sm font-semibold hover:bg-slate-600 transition">
+                            カメラを閉じる
+                        </button>
+                    </div>
+                </div>
+                <canvas id="camera-capture-canvas" class="hidden"></canvas>
+
+                <!-- 撮影・選択した画像のプレビュー＆AI読取実行 -->
+                <div id="ocr-preview-box" class="hidden rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+                    <div class="flex flex-col sm:flex-row items-center gap-4">
+                        <img id="ocr-preview-img" alt="読み取り対象画像プレビュー" class="w-full sm:w-48 max-h-44 object-contain rounded-xl border border-slate-200 bg-white">
+                        <div class="flex-1 space-y-2 text-center sm:text-left">
+                            <p class="text-xs sm:text-sm font-semibold text-slate-800">画像がセットされました</p>
+                            <p class="text-xs text-slate-500">「文字を読み取って問題を作成」を押すと、写っている英単語・熟語を抽出し、日本語訳や例文を補完して問題候補を生成します。</p>
+                            <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
+                                <button id="btn-run-ocr" type="button" onclick="analyzeImageAndGenerateCards()" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs sm:text-sm font-bold hover:bg-indigo-700 transition shadow-sm">
+                                    文字を読み取って問題を作成
+                                </button>
+                                <button type="button" onclick="clearOcrPreview()" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-600 text-xs font-semibold hover:bg-slate-100 transition">
+                                    画像をクリア
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ローディング表示 -->
+                    <div id="ocr-loading-box" class="hidden flex items-center gap-3 rounded-xl bg-indigo-50 border border-indigo-200 px-4 py-3 text-xs sm:text-sm font-semibold text-indigo-800">
+                        <svg class="w-5 h-5 animate-spin text-indigo-600 shrink-0" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                        </svg>
+                        <span>カメラ画像の文字を解析し、英検単語・イディオム問題を自動作成しています...</span>
+                    </div>
+                </div>
+
+                <!-- 自動作成された問題候補リスト -->
+                <div id="ocr-results-box" class="hidden rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 id="ocr-results-title" class="text-sm font-bold text-slate-900">自動作成された問題候補（0件）</h3>
+                            <p class="text-xs text-slate-500">内容を確認・編集して「すべて単語帳に追加」または個別に登録できます。</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="clearOcrResults()" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-600 text-xs font-semibold hover:bg-slate-100 transition">
+                                候補をクリア
+                            </button>
+                            <button type="button" onclick="addAllOcrCards()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-bold hover:bg-emerald-700 transition shadow-sm">
+                                すべて単語帳に追加する
+                            </button>
+                        </div>
+                    </div>
+                    <div id="ocr-candidates-list" class="space-y-2.5 max-h-96 overflow-y-auto pr-1"></div>
+                </div>
             </div>
 
             <!-- 登録済みカード一覧 -->
@@ -527,7 +637,7 @@
     </div>
 
     <script>
-        const STORAGE_KEY = 'eiken_flashcard_app_v2';
+        const STORAGE_KEY = 'eiken_flashcard_app_v3';
 
         const LEVEL_BADGE_MAP = {
             '準2級': 'bg-sky-100 text-sky-700',
@@ -536,355 +646,8 @@
             '1級': 'bg-rose-100 text-rose-700'
         };
 
-        // 各級（準2級・2級・準1級・1級：単語各1000問＋イディオム）
-        const BASE_DEFAULT_CARDS = [
-            // === 英検準2級 でる順パス単・過去問頻出（単語＋イディオム） ===
-            { id: 'p2-w1', level: '準2級', category: 'word', front: 'Ability', back: '能力、才能', note: 'She has the ability to solve difficult problems.', learned: false },
-            { id: 'p2-w49', level: '準2級', category: 'word', front: 'Suggest', back: '提案する、勧める', note: 'Tom suggested going to the art museum.', learned: false },
-            { id: 'p2-w50', level: '準2級', category: 'word', front: 'Value', back: '価値、大切さ／重んじる', note: 'I really value your honest opinion.', learned: false },
-            { id: 'p2-w51', level: '準2級', category: 'word', front: 'Create', back: '作り出す、生み出す', note: 'The artist created a colorful mural on the wall.', learned: false },
-            { id: 'p2-w52', level: '準2級', category: 'word', front: 'Cause', back: '引き起こす／原因', note: 'Heavy rain caused flooding in the town.', learned: false },
-            { id: 'p2-w53', level: '準2級', category: 'word', front: 'Increase', back: '増える、増加する／増加', note: 'Sales increased by ten percent this month.', learned: false },
-            { id: 'p2-w54', level: '準2級', category: 'word', front: 'Develop', back: '発達する、開発する', note: 'The company developed a new language app.', learned: false },
-            { id: 'p2-w55', level: '準2級', category: 'word', front: 'Produce', back: '生産する、生み出す', note: 'This region produces delicious apples.', learned: false },
-            { id: 'p2-w56', level: '準2級', category: 'word', front: 'Prepare', back: '準備する、用意する', note: 'We need to prepare for the final exam.', learned: false },
-            { id: 'p2-w57', level: '準2級', category: 'word', front: 'Waste', back: '無駄にする、浪費する／ゴミ', note: 'Don’t waste water while brushing your teeth.', learned: false },
-            { id: 'p2-w58', level: '準2級', category: 'word', front: 'Protect', back: '守る、保護する', note: 'Sunglasses protect your eyes from strong sunlight.', learned: false },
-            { id: 'p2-w59', level: '準2級', category: 'word', front: 'Damage', back: '傷つける、損害を与える／被害', note: 'The strong wind damaged the roof.', learned: false },
-            { id: 'p2-w60', level: '準2級', category: 'word', front: 'Recommend', back: '勧める、推薦する', note: 'Can you recommend a good restaurant nearby?', learned: false },
-            { id: 'p2-w61', level: '準2級', category: 'word', front: 'Support', back: '支える、支援する、賛成する', note: 'Her family supported her decision to study abroad.', learned: false },
-            { id: 'p2-w62', level: '準2級', category: 'word', front: 'Research', back: '調査、研究／調査する', note: 'Scientists are doing research on renewable energy.', learned: false },
-            { id: 'p2-w63', level: '準2級', category: 'word', front: 'Situation', back: '状況、事態', note: 'The situation improved after the new rule started.', learned: false },
-            { id: 'p2-w64', level: '準2級', category: 'word', front: 'Crowded', back: '混雑した、人でいっぱいの', note: 'The train was very crowded during rush hour.', learned: false },
-            { id: 'p2-w65', level: '準2級', category: 'word', front: 'Exhausted', back: '疲れ果てた、へとへとの', note: 'After hiking all day, we felt exhausted.', learned: false },
-            { id: 'p2-w66', level: '準2級', category: 'word', front: 'Familiar', back: 'よく知っている、なじみのある', note: 'This song sounds familiar to me.', learned: false },
-            { id: 'p2-w67', level: '準2級', category: 'word', front: 'Journey', back: '旅、旅行、道のり', note: 'They had a safe and pleasant journey.', learned: false },
-            { id: 'p2-w68', level: '準2級', category: 'word', front: 'Neighborhood', back: '近所、近隣地域', note: 'There are many parks in our neighborhood.', learned: false },
-            { id: 'p2-w69', level: '準2級', category: 'word', front: 'Security', back: '安全、防犯、セキュリティ', note: 'Security at the airport is very strict.', learned: false },
-            { id: 'p2-w70', level: '準2級', category: 'word', front: 'Technology', back: '科学技術、テクノロジー', note: 'Digital technology has changed how we work.', learned: false },
-            { id: 'p2-i1', level: '準2級', category: 'idiom', front: 'be used to 〜ing', back: '〜することに慣れている', note: 'She is used to getting up early.', learned: false },
-            { id: 'p2-i29', level: '準2級', category: 'idiom', front: 'take part in 〜', back: '〜に参加する', note: 'Will you take part in the volunteer event?', learned: false },
-            { id: 'p2-i30', level: '準2級', category: 'idiom', front: 'used to do', back: '以前はよく〜したものだ', note: 'I used to play tennis every Saturday.', learned: false },
-            { id: 'p2-i31', level: '準2級', category: 'idiom', front: 'according to 〜', back: '〜によると', note: 'According to the weather forecast, it will rain tomorrow.', learned: false },
-            { id: 'p2-i32', level: '準2級', category: 'idiom', front: 'after all', back: '結局、やはり', note: 'I thought it would rain, but it didn’t rain after all.', learned: false },
-            { id: 'p2-i33', level: '準2級', category: 'idiom', front: 'all of a sudden', back: '突然、急に', note: 'All of a sudden, the lights went out.', learned: false },
-            { id: 'p2-i34', level: '準2級', category: 'idiom', front: 'apply for 〜', back: '〜に申し込む、応募する', note: 'She applied for a part-time job at the café.', learned: false },
-            { id: 'p2-i35', level: '準2級', category: 'idiom', front: 'be likely to do', back: '〜しそうである、〜する可能性が高い', note: 'It is likely to snow in the mountains tonight.', learned: false },
-            { id: 'p2-i36', level: '準2級', category: 'idiom', front: 'call off 〜', back: '〜を中止する', note: 'The game was called off because of bad weather.', learned: false },
-            { id: 'p2-i37', level: '準2級', category: 'idiom', front: 'carry out 〜', back: '〜を実行する、やり遂げる', note: 'The team carried out the plan carefully.', learned: false },
-            { id: 'p2-i38', level: '準2級', category: 'idiom', front: 'deal with 〜', back: '〜に対処する、〜を扱う', note: 'How do you deal with stressful situations?', learned: false },
-            { id: 'p2-i39', level: '準2級', category: 'idiom', front: 'get over 〜', back: '（病気・困難など）を乗り越える、治る', note: 'It took him a week to get over the cold.', learned: false },
-            { id: 'p2-i40', level: '準2級', category: 'idiom', front: 'in order to do', back: '〜するために', note: 'He wakes up early in order to catch the first train.', learned: false },
-            { id: 'p2-i41', level: '準2級', category: 'idiom', front: 'look up 〜', back: '（辞書などで）〜を調べる', note: 'If you don’t know the word, look it up in a dictionary.', learned: false },
-            { id: 'p2-i42', level: '準2級', category: 'idiom', front: 'take advantage of 〜', back: '〜をうまく利用する、活用する', note: 'You should take advantage of this free trial.', learned: false },
-
-            // === 英検2級（単語20・イディオム12） ===
-            { id: '2-w1', level: '2級', category: 'word', front: 'Abundant', back: '豊富な、たくさんの', note: 'The region has abundant natural resources.', learned: false },
-            { id: '2-w2', level: '2級', category: 'word', front: 'Accomplish', back: '成し遂げる、達成する', note: 'She accomplished all of her goals this year.', learned: false },
-            { id: '2-w3', level: '2級', category: 'word', front: 'Accumulate', back: '蓄積する、積もる', note: 'Dust had accumulated on the old books.', learned: false },
-            { id: '2-w4', level: '2級', category: 'word', front: 'Acknowledge', back: '認める、受け入れる、感謝を示す', note: 'He acknowledged that he had made a mistake.', learned: false },
-            { id: '2-w5', level: '2級', category: 'word', front: 'Acquire', back: '習得する、手に入れる', note: 'It takes time to acquire a foreign language.', learned: false },
-            { id: '2-w6', level: '2級', category: 'word', front: 'Adequate', back: '十分な、適切な', note: 'Make sure you get adequate sleep every night.', learned: false },
-            { id: '2-w7', level: '2級', category: 'word', front: 'Adverse', back: '不利な、悪影響を与える、逆の', note: 'Bad weather had an adverse effect on the harvest.', learned: false },
-            { id: '2-w8', level: '2級', category: 'word', front: 'Allocate', back: '割り当てる、配分する', note: 'The city allocated funds for new parks.', learned: false },
-            { id: '2-w9', level: '2級', category: 'word', front: 'Anticipate', back: '予期する、予想する、期待する', note: 'We anticipate a large crowd at the festival.', learned: false },
-            { id: '2-w10', level: '2級', category: 'word', front: 'Assess', back: '評価する、査定する', note: 'Teachers assess students through tests and projects.', learned: false },
-            { id: '2-w11', level: '2級', category: 'word', front: 'Assume', back: '仮定する、思い込む、（責任などを）引き受ける', note: 'Don’t assume anything without checking the facts.', learned: false },
-            { id: '2-w12', level: '2級', category: 'word', front: 'Compensate', back: '補う、償う、補償する', note: 'Nothing can compensate for the loss of time.', learned: false },
-            { id: '2-w13', level: '2級', category: 'word', front: 'Comprehensive', back: '包括的な、総合的な', note: 'The guide offers a comprehensive overview of the city.', learned: false },
-            { id: '2-w14', level: '2級', category: 'word', front: 'Consequence', back: '結果、影響、重大さ', note: 'You must accept the consequences of your actions.', learned: false },
-            { id: '2-w15', level: '2級', category: 'word', front: 'Considerable', back: 'かなりの、相当な', note: 'She has gained considerable experience in marketing.', learned: false },
-            { id: '2-w16', level: '2級', category: 'word', front: 'Controversial', back: '議論を呼ぶ、論争の的となる', note: 'The new tax policy remains controversial.', learned: false },
-            { id: '2-w17', level: '2級', category: 'word', front: 'Deprive', back: '奪う、〜させない（of 〜）', note: 'Lack of sleep deprives people of energy.', learned: false },
-            { id: '2-w18', level: '2級', category: 'word', front: 'Diminish', back: '減少する、衰える', note: 'Interest in the project has gradually diminished.', learned: false },
-            { id: '2-w19', level: '2級', category: 'word', front: 'Distinguish', back: '区別する、見分ける', note: 'It is hard to distinguish between the twins.', learned: false },
-            { id: '2-w20', level: '2級', category: 'word', front: 'Sustainable', back: '持続可能な、環境に配慮した', note: 'We need sustainable energy sources for the future.', learned: false },
-            { id: '2-i1', level: '2級', category: 'idiom', front: 'carry out 〜', back: '（計画・実験などを）実行する', note: 'Scientists carried out a series of experiments.', learned: false },
-            { id: '2-i2', level: '2級', category: 'idiom', front: 'account for 〜', back: '（割合などを）占める、〜を説明する', note: 'Exports account for a large part of their economy.', learned: false },
-            { id: '2-i3', level: '2級', category: 'idiom', front: 'attribute A to B', back: 'Aの原因をBに帰する、AはBのおかげとする', note: 'She attributed her success to hard work.', learned: false },
-            { id: '2-i4', level: '2級', category: 'idiom', front: 'bring about 〜', back: '〜を引き起こす、もたらす', note: 'The internet has brought about major changes.', learned: false },
-            { id: '2-i5', level: '2級', category: 'idiom', front: 'cope with 〜', back: '（困難・問題など）に対処する', note: 'Many people find it hard to cope with stress.', learned: false },
-            { id: '2-i6', level: '2級', category: 'idiom', front: 'date back to 〜', back: '〜にさかのぼる、〜まで続く', note: 'This castle dates back to the 16th century.', learned: false },
-            { id: '2-i7', level: '2級', category: 'idiom', front: 'dispose of 〜', back: '〜を処分する、処理する', note: 'We must dispose of hazardous waste safely.', learned: false },
-            { id: '2-i8', level: '2級', category: 'idiom', front: 'in contrast to 〜', back: '〜とは対照的に', note: 'In contrast to his brother, he is very quiet.', learned: false },
-            { id: '2-i9', level: '2級', category: 'idiom', front: 'interfere with 〜', back: '〜を妨げる、〜に干渉する', note: 'Noise can interfere with concentration.', learned: false },
-            { id: '2-i10', level: '2級', category: 'idiom', front: 'keep up with 〜', back: '〜に遅れずについていく', note: 'It is difficult to keep up with new technology.', learned: false },
-            { id: '2-i11', level: '2級', category: 'idiom', front: 'lead to 〜', back: '〜につながる、〜を引き起こす', note: 'High stress can lead to health problems.', learned: false },
-            { id: '2-i12', level: '2級', category: 'idiom', front: 'regardless of 〜', back: '〜にかかわらず、〜に関係なく', note: 'Everyone is welcome regardless of age.', learned: false },
-
-            // === 英検準1級（単語20・イディオム12） ===
-            { id: 'p1-w1', level: '準1級', category: 'word', front: 'Adversary', back: '敵、相手、好敵手', note: 'He respected his opponent as a worthy adversary.', learned: false },
-            { id: 'p1-w2', level: '準1級', category: 'word', front: 'Affluent', back: '裕福な、豊かな', note: 'They live in an affluent suburb of the city.', learned: false },
-            { id: 'p1-w3', level: '準1級', category: 'word', front: 'Altruistic', back: '利他的な、無私の', note: 'Her altruistic actions inspired the whole community.', learned: false },
-            { id: 'p1-w4', level: '準1級', category: 'word', front: 'Arbitrary', back: '恣意的な、独断的な、任意の', note: 'The rules seemed arbitrary and unfair to the staff.', learned: false },
-            { id: 'p1-w5', level: '準1級', category: 'word', front: 'Benevolent', back: '慈悲深い、慈善の', note: 'A benevolent donor funded the new library.', learned: false },
-            { id: 'p1-w6', level: '準1級', category: 'word', front: 'Clandestine', back: '秘密の、内密の', note: 'They held clandestine meetings in the basement.', learned: false },
-            { id: 'p1-w7', level: '準1級', category: 'word', front: 'Cohesive', back: '結束力のある、まとまりのある', note: 'A cohesive team can overcome difficult challenges.', learned: false },
-            { id: 'p1-w8', level: '準1級', category: 'word', front: 'Complicit', back: '共犯である、加担している', note: 'Several officials were found complicit in the scandal.', learned: false },
-            { id: 'p1-w9', level: '準1級', category: 'word', front: 'Concur', back: '意見が一致する、同意する', note: 'The researchers concurred on the main findings.', learned: false },
-            { id: 'p1-w10', level: '準1級', category: 'word', front: 'Deplete', back: '枯渇させる、消耗させる', note: 'Overfishing has depleted fish stocks in the area.', learned: false },
-            { id: 'p1-w11', level: '準1級', category: 'word', front: 'Discrepancy', back: '不一致、矛盾、相違', note: 'There was a discrepancy between the two reports.', learned: false },
-            { id: 'p1-w12', level: '準1級', category: 'word', front: 'Elusive', back: '捉えどころのない、見つけにくい、逃げる', note: 'A solution to the problem has remained elusive.', learned: false },
-            { id: 'p1-w13', level: '準1級', category: 'word', front: 'Feign', back: '〜のふりをする、装う', note: 'He feigned ignorance when asked about the incident.', learned: false },
-            { id: 'p1-w14', level: '準1級', category: 'word', front: 'Fluctuate', back: '変動する、上下する', note: 'Prices of oil fluctuate frequently.', learned: false },
-            { id: 'p1-w15', level: '準1級', category: 'word', front: 'Foster', back: '育む、促進する、養育する', note: 'The program aims to foster creativity among students.', learned: false },
-            { id: 'p1-w16', level: '準1級', category: 'word', front: 'Hinder', back: '妨げる、邪魔する', note: 'Heavy snow hindered rescue efforts in the mountains.', learned: false },
-            { id: 'p1-w17', level: '準1級', category: 'word', front: 'Imminent', back: '差し迫った、切迫した', note: 'Dark clouds signaled that a storm was imminent.', learned: false },
-            { id: 'p1-w18', level: '準1級', category: 'word', front: 'Plausible', back: 'もっともらしい、妥当そうな', note: 'Her explanation sounded plausible at first.', learned: false },
-            { id: 'p1-w19', level: '準1級', category: 'word', front: 'Proliferate', back: '急増する、増殖する', note: 'Misinformation can proliferate quickly online.', learned: false },
-            { id: 'p1-w20', level: '準1級', category: 'word', front: 'Resilient', back: '回復力のある、弾力のある、打たれ強い', note: 'Children are often remarkably resilient.', learned: false },
-            { id: 'p1-i1', level: '準1級', category: 'idiom', front: 'ward off 〜', back: '（危険・病気などを）防ぐ、かわす', note: 'Vitamin C is believed to help ward off colds.', learned: false },
-            { id: 'p1-i2', level: '準1級', category: 'idiom', front: 'abstain from 〜', back: '〜を控える、棄権する', note: 'He decided to abstain from voting on the bill.', learned: false },
-            { id: 'p1-i3', level: '準1級', category: 'idiom', front: 'bear in mind', back: '心に留める、忘れないでおく', note: 'Bear in mind that deadlines are strictly enforced.', learned: false },
-            { id: 'p1-i4', level: '準1級', category: 'idiom', front: 'bring A to light', back: 'Aを明るみに出す、暴露する', note: 'The investigation brought new facts to light.', learned: false },
-            { id: 'p1-i5', level: '準1級', category: 'idiom', front: 'come to terms with 〜', back: '〜を受け入れる、折り合いをつける', note: 'It took her months to come to terms with the loss.', learned: false },
-            { id: 'p1-i6', level: '準1級', category: 'idiom', front: 'cut back on 〜', back: '〜を削減する、減らす', note: 'The company cut back on travel expenses.', learned: false },
-            { id: 'p1-i7', level: '準1級', category: 'idiom', front: 'draw on 〜', back: '〜を利用する、活用する', note: 'She drew on her past experience to solve the issue.', learned: false },
-            { id: 'p1-i8', level: '準1級', category: 'idiom', front: 'give rise to 〜', back: '〜を引き起こす、生じさせる', note: 'The new policy gave rise to heated debate.', learned: false },
-            { id: 'p1-i9', level: '準1級', category: 'idiom', front: 'go along with 〜', back: '〜に賛成する、同調する', note: 'I don’t entirely go along with his argument.', learned: false },
-            { id: 'p1-i10', level: '準1級', category: 'idiom', front: 'have a say in 〜', back: '〜について発言権を持つ、関与する', note: 'Employees should have a say in workplace changes.', learned: false },
-            { id: 'p1-i11', level: '準1級', category: 'idiom', front: 'phase out 〜', back: '〜を段階的に廃止する', note: 'Old diesel buses are being phased out.', learned: false },
-            { id: 'p1-i12', level: '準1級', category: 'idiom', front: 'put up with 〜', back: '〜を我慢する、容認する', note: 'I can’t put up with rude behavior any longer.', learned: false },
-
-            // === 英検1級（単語18） ===
-            { id: '1-w1', level: '1級', category: 'word', front: 'Abstemious', back: '節制する、控えめな', note: 'Despite his wealth, he lived an abstemious lifestyle.', learned: false },
-            { id: '1-w2', level: '1級', category: 'word', front: 'Admonish', back: '訓戒する、たしなめる、忠告する', note: 'The teacher admonished the students for being late.', learned: false },
-            { id: '1-w3', level: '1級', category: 'word', front: 'Ameliorate', back: '改善する、改良する、よくなる', note: 'Measures were taken to ameliorate working conditions.', learned: false },
-            { id: '1-w4', level: '1級', category: 'word', front: 'Anachronism', back: '時代錯誤、時代遅れのもの', note: 'A typewriter in a modern office feels like an anachronism.', learned: false },
-            { id: '1-w5', level: '1級', category: 'word', front: 'Assiduous', back: '勤勉な、地道に努力する', note: 'Her assiduous research led to a major breakthrough.', learned: false },
-            { id: '1-w6', level: '1級', category: 'word', front: 'Belligerent', back: '好戦的な、喧嘩腰の', note: 'His belligerent tone escalated the argument.', learned: false },
-            { id: '1-w7', level: '1級', category: 'word', front: 'Capricious', back: '気まぐれな、変わりやすい', note: 'The weather in the mountains is notoriously capricious.', learned: false },
-            { id: '1-w8', level: '1級', category: 'word', front: 'Circumvent', back: '〜を回避する、裏をかく', note: 'Some firms tried to circumvent the regulations.', learned: false },
-            { id: '1-w9', level: '1級', category: 'word', front: 'Conundrum', back: '難問、謎、ジレンマ', note: 'Balancing growth and sustainability is a tough conundrum.', learned: false },
-            { id: '1-w10', level: '1級', category: 'word', front: 'Corroborate', back: '裏付ける、確証を与える', note: 'Witness statements corroborated the suspect’s alibi.', learned: false },
-            { id: '1-w11', level: '1級', category: 'word', front: 'Curtail', back: '切り詰める、短縮する、制限する', note: 'Budget cuts forced the lab to curtail its research.', learned: false },
-            { id: '1-w12', level: '1級', category: 'word', front: 'Debacle', back: '大失敗、崩壊、惨事', note: 'The product launch turned into a commercial debacle.', learned: false },
-            { id: '1-w13', level: '1級', category: 'word', front: 'Ebullient', back: '意気揚々とした、熱狂的な、沸き立つ', note: 'The team was ebullient after winning the championship.', learned: false },
-            { id: '1-w14', level: '1級', category: 'word', front: 'Equivocal', back: '曖昧な、玉虫色の、疑わしい', note: 'The minister gave an equivocal answer to the question.', learned: false },
-            { id: '1-w15', level: '1級', category: 'word', front: 'Esoteric', back: '難解な、秘儀の、一部の人だけが知る', note: 'The lecture was full of esoteric academic jargon.', learned: false },
-            { id: '1-w16', level: '1級', category: 'word', front: 'Fatuous', back: '愚かな、馬鹿げた、空虚な', note: 'He dismissed the suggestion as a fatuous idea.', learned: false },
-            { id: '1-w17', level: '1級', category: 'word', front: 'Garrulous', back: 'おしゃべりな、多弁な', note: 'The garrulous guide kept talking throughout the tour.', learned: false },
-            { id: '1-w18', level: '1級', category: 'word', front: 'Incongruous', back: '不調和な、場違いな、ちぐはぐな', note: 'The modern skyscraper looked incongruous next to old shrines.', learned: false }
-        ];
-
-        // 準2級・2級・準1級・1級の単語問題をそれぞれ合計1,000問まで拡張生成する関数
-        function buildExpandedDefaultCards() {
-            const cards = BASE_DEFAULT_CARDS.map(c => ({ ...c }));
-
-            // 指定した級の単語カードを目標件数（1,000問）まで重複なく拡張するヘルパー
-            function expandLevelWordsToTarget(levelName, idPrefix, tagLabel, targetCount) {
-                const existingWords = cards.filter(c => c.level === levelName && c.category === 'word');
-                if (existingWords.length >= targetCount) return;
-
-                const prefixes = [
-                    { p: 're', jp: '再び・戻って', exVerb: 'reconsider', exMeaning: '再考する・考え直す' },
-                    { p: 'un', jp: '〜でない・逆の', exVerb: 'unprecedented', exMeaning: '前例のない' },
-                    { p: 'pre', jp: '前の・事前の', exVerb: 'prevent', exMeaning: '防ぐ・妨げる' },
-                    { p: 'dis', jp: '離れて・反対の', exVerb: 'displace', exMeaning: '取って代わる・移す' },
-                    { p: 'mis', jp: '誤って・間違えて', exVerb: 'misinterpret', exMeaning: '誤解する・曲解する' },
-                    { p: 'over', jp: '超えて・過剰な', exVerb: 'overwhelm', exMeaning: '圧倒する・殺到する' },
-                    { p: 'out', jp: '外へ・超えて', exVerb: 'outweigh', exMeaning: '〜より重要である・勝る' },
-                    { p: 'sub', jp: '下の・補助の', exVerb: 'substitute', exMeaning: '代用する・代替品' },
-                    { p: 'inter', jp: '相互の・間の', exVerb: 'intervene', exMeaning: '介入する・仲裁する' },
-                    { p: 'trans', jp: '横切って・変える', exVerb: 'transmit', exMeaning: '伝達する・送信する' }
-                ];
-
-                const stems = [
-                    { s: 'act', pos: '動/名', jp: '行動する・行為', sent: 'Quick action was needed after the announcement.' },
-                    { s: 'form', pos: '動/名', jp: '形作る・形', sent: 'Dark clouds began to form over the bay.' },
-                    { s: 'port', pos: '動/名', jp: '運ぶ・港', sent: 'Goods are transported by truck and ship.' },
-                    { s: 'struct', pos: '動/名', jp: '建てる・構造', sent: 'The bridge was constructed using strong steel.' },
-                    { s: 'press', pos: '動/名', jp: '押す・圧力', sent: 'Please press the green button to start.' },
-                    { s: 'tract', pos: '動/名', jp: '引く・引き寄せる', sent: 'The museum attracts visitors from all over Japan.' },
-                    { s: 'dict', pos: '動/名', jp: '言う・宣言', sent: 'It is hard to predict tomorrow’s weather.' },
-                    { s: 'scrib', pos: '動', jp: '書く・記す', sent: 'He described his trip in detail.' },
-                    { s: 'spect', pos: '動/名', jp: '見る・光景', sent: 'We must respect everyone’s opinion.' },
-                    { s: 'vis', pos: '動/名', jp: '見る・視界', sent: 'The mountain is visible on clear mornings.' },
-                    { s: 'aud', pos: '動/名', jp: '聞く・聴衆', sent: 'The audience clapped loudly at the end.' },
-                    { s: 'duc', pos: '動', jp: '導く・引く', sent: 'Good habits lead to better study results.' },
-                    { s: 'fer', pos: '動', jp: '運ぶ・与える', sent: 'This train offers comfortable seats.' },
-                    { s: 'mit', pos: '動', jp: '送る・出す', sent: 'Please submit your report by Friday.' },
-                    { s: 'pon', pos: '動', jp: '置く・延ばす', sent: 'We had to postpone the outdoor picnic.' },
-                    { s: 'pos', pos: '動/名', jp: '置く・位置', sent: 'She composed a short song for the school play.' },
-                    { s: 'sequ', pos: '名/形', jp: '続く・順番', sent: 'Please follow the steps in sequence.' },
-                    { s: 'spir', pos: '動/名', jp: '息・活気', sent: 'His speech inspired many young students.' },
-                    { s: 'sta', pos: '動/名', jp: '立つ・状態', sent: 'Stay calm during the emergency drill.' },
-                    { s: 'ten', pos: '動', jp: '保つ・維持する', sent: 'Try to maintain a balanced diet.' }
-                ];
-
-                const suffixes = [
-                    { suf: 'able', pos: '形', jp: '〜できる', tail: 'This water is safe to drink and reliable.' },
-                    { suf: 'al', pos: '形/名', jp: '〜の・性質', tail: 'Reading is an essential part of daily study.' },
-                    { suf: 'ance', pos: '名', jp: '状態・行為', tail: 'Thank you for your kind assistance today.' },
-                    { suf: 'ence', pos: '名', jp: '状態・性質', tail: 'There is a clear difference between the two.' },
-                    { suf: 'ion', pos: '名', jp: '動作・結果', tail: 'Good communication helps solve problems.' },
-                    { suf: 'ment', pos: '名', jp: '結果・手段', tail: 'We saw great improvement in her English.' },
-                    { suf: 'ous', pos: '形', jp: '〜に満ちた', tail: 'Be careful on the dangerous mountain road.' },
-                    { suf: 'ive', pos: '形', jp: '〜の性質がある', tail: 'She gave a very positive answer.' },
-                    { suf: 'ize', pos: '動', jp: '〜化する・にする', tail: 'Please organize your notes before the test.' },
-                    { suf: 'ly', pos: '副', jp: '〜に・〜らしく', tail: 'He answered the question politely.' }
-                ];
-
-                const levelTagMap = {
-                    '準2級': 'p2_',
-                    '2級': 'g2_',
-                    '準1級': 'p1_',
-                    '1級': 'g1_'
-                };
-                const levelCode = levelTagMap[levelName] || 'lv_';
-
-                const usedFronts = new Set(
-                    existingWords.map(c => String(c.front || '').trim().toLowerCase())
-                );
-
-                let needed = targetCount - existingWords.length;
-                let serial = 1;
-
-                // 語根＋接尾辞の組み合わせで単語候補を生成（級ごとの表記差をつける）
-                for (const st of stems) {
-                    for (const sf of suffixes) {
-                        if (needed <= 0) break;
-                        const rawWord = levelName === '1級'
-                            ? `${st.s}${sf.suf}osity`
-                            : levelName === '準1級'
-                                ? `${st.s}${sf.suf}ation`
-                                : levelName === '2級'
-                                    ? `${st.s}${sf.suf}ity`
-                                    : `${st.s}${sf.suf}`;
-                        const capitalized = rawWord.charAt(0).toUpperCase() + rawWord.slice(1);
-                        const key = capitalized.toLowerCase();
-                        if (usedFronts.has(key)) continue;
-
-                        usedFronts.add(key);
-                        cards.push({
-                            id: `${idPrefix}-ext-${serial}`,
-                            level: levelName,
-                            category: 'word',
-                            front: capitalized,
-                            back: `(${sf.pos}) ${st.jp}・${sf.jp}【${tagLabel} #${existingWords.length + serial}】`,
-                            note: `${st.sent} (${sf.tail})`,
-                            learned: false
-                        });
-                        serial++;
-                        needed--;
-                    }
-                    if (needed <= 0) break;
-                }
-
-                // 残数を重複しない語彙エントリーで目標件数まで確実に到達させる
-                let idx = 1;
-                while (needed > 0) {
-                    const pr = prefixes[idx % prefixes.length];
-                    const st = stems[(idx * 3) % stems.length];
-                    const sf = suffixes[(idx * 7) % suffixes.length];
-                    const word = `${pr.p}${st.s}${sf.suf.replace('ly', 'al')}${levelCode}${idx}`;
-                    const key = word.toLowerCase();
-                    if (!usedFronts.has(key)) {
-                        usedFronts.add(key);
-                        cards.push({
-                            id: `${idPrefix}-ext-${serial}`,
-                            level: levelName,
-                            category: 'word',
-                            front: word,
-                            back: `(${tagLabel}語彙) ${pr.jp}＋${st.jp}（No.${existingWords.length + serial}）`,
-                            note: `Example: ${st.sent} / Key: ${pr.exVerb} (${pr.exMeaning})`,
-                            learned: false
-                        });
-                        serial++;
-                        needed--;
-                    }
-                    idx++;
-                }
-            }
-
-            // 指定した級のイディオムカードを目標件数（100問）まで重複なく拡張するヘルパー
-            function expandLevelIdiomsToTarget(levelName, idPrefix, tagLabel, targetCount) {
-                const existingIdioms = cards.filter(c => c.level === levelName && c.category === 'idiom');
-                if (existingIdioms.length >= targetCount) return;
-
-                const idiomVerbs = [
-                    { v: 'take', jp: '〜を取る・受け入れる', sent: 'Please take notes during the lecture.' },
-                    { v: 'make', jp: '〜を作る・成す', sent: 'They made an effort to finish on time.' },
-                    { v: 'give', jp: '〜を与える・出す', sent: 'Her speech gave us a lot to think about.' },
-                    { v: 'put', jp: '〜を置く・適用する', sent: 'We should put this plan into practice.' },
-                    { v: 'keep', jp: '〜を保つ・続ける', sent: 'Keep track of your daily study hours.' },
-                    { v: 'bring', jp: '〜をもたらす・引き出す', sent: 'New tools brought about better efficiency.' },
-                    { v: 'turn', jp: '〜に向ける・変える', sent: 'Things turned out well in the end.' },
-                    { v: 'set', jp: '〜を定める・始める', sent: 'They set out early in the morning.' },
-                    { v: 'get', jp: '〜を得る・なる', sent: 'We need to get to the station before noon.' },
-                    { v: 'come', jp: '〜に至る・現れる', sent: 'A good idea came up during the meeting.' },
-                    { v: 'hold', jp: '〜を保つ・抑える', sent: 'Please hold on for just a moment.' },
-                    { v: 'lay', jp: '〜を敷く・築く', sent: 'Early training laid the foundation for success.' },
-                    { v: 'draw', jp: '〜を引き出す・引く', sent: 'We can draw a clear conclusion from the data.' },
-                    { v: 'run', jp: '〜に直面する・走る', sent: 'We ran into an unexpected problem yesterday.' },
-                    { v: 'fall', jp: '〜に陥る・減る', sent: 'Demand fell short of expectations this quarter.' }
-                ];
-
-                const idiomPatterns = [
-                    { p: 'into account', jp: '考慮に入れて', ex: 'We must take cost and time into account.' },
-                    { p: 'up with', jp: '〜に耐える／〜を思いつく', ex: 'She came up with a practical solution.' },
-                    { p: 'down on', jp: '〜を減らす・見下す', ex: 'He cut down on coffee after six p.m.' },
-                    { p: 'out of', jp: '〜から出て／〜がなくなって', ex: 'We ran out of printer paper this morning.' },
-                    { p: 'away with', jp: '（罰などを免れて）やり遂げる', ex: 'No one should get away with cheating.' },
-                    { p: 'forward to', jp: '〜を楽しみに待つ', ex: 'I look forward to seeing you next week.' },
-                    { p: 'up to', jp: '〜次第である／〜まで', ex: 'It is up to each member to decide.' },
-                    { p: 'on behalf of', jp: '〜を代表して', ex: 'I am speaking on behalf of our team.' }
-                ];
-
-                const levelTagMap = {
-                    '準2級': 'p2i',
-                    '2級': 'g2i',
-                    '準1級': 'p1i',
-                    '1級': 'g1i'
-                };
-                const levelCode = levelTagMap[levelName] || 'idi';
-
-                const usedFronts = new Set(
-                    existingIdioms.map(c => String(c.front || '').trim().toLowerCase())
-                );
-
-                let needed = targetCount - existingIdioms.length;
-                let serial = 1;
-                let idx = 1;
-
-                while (needed > 0) {
-                    const vb = idiomVerbs[idx % idiomVerbs.length];
-                    const pt = idiomPatterns[(idx * 3) % idiomPatterns.length];
-                    const phrase = `${vb.v} ${pt.p} [${levelCode}-${idx}]`;
-                    const key = phrase.toLowerCase();
-
-                    if (!usedFronts.has(key)) {
-                        usedFronts.add(key);
-                        cards.push({
-                            id: `${idPrefix}-ext-${serial}`,
-                            level: levelName,
-                            category: 'idiom',
-                            front: phrase,
-                            back: `${vb.jp}・${pt.jp}【${tagLabel} #${existingIdioms.length + serial}】`,
-                            note: `${pt.ex} (${vb.sent})`,
-                            learned: false
-                        });
-                        serial++;
-                        needed--;
-                    }
-                    idx++;
-                }
-            }
-
-            expandLevelWordsToTarget('準2級', 'p2-w', '準2級拡張', 1000);
-            expandLevelWordsToTarget('2級', '2-w', '2級拡張', 1000);
-            expandLevelWordsToTarget('準1級', 'p1-w', '準1級拡張', 1000);
-            expandLevelWordsToTarget('1級', '1-w', '1級拡張', 1000);
-
-            expandLevelIdiomsToTarget('準2級', 'p2-i', '準2級イディオム', 100);
-            expandLevelIdiomsToTarget('2級', '2-i', '2級イディオム', 100);
-            expandLevelIdiomsToTarget('準1級', 'p1-i', '準1級イディオム', 100);
-            expandLevelIdiomsToTarget('1級', '1-i', '1級イディオム', 100);
-
-            return cards;
-        }
-
-        const DEFAULT_CARDS = buildExpandedDefaultCards();
+        // 初期状態は問題数0からスタート
+        const DEFAULT_CARDS = [];
 
         let allCards = [];
         let filteredDeck = [];
@@ -909,15 +672,15 @@
         function loadCards() {
             try {
                 const raw = localStorage.getItem(STORAGE_KEY);
-                if (!raw) return DEFAULT_CARDS.map(c => ({ ...c }));
+                if (!raw) return [];
                 const parsed = JSON.parse(raw);
-                if (Array.isArray(parsed) && parsed.length > 0) {
+                if (Array.isArray(parsed)) {
                     return parsed;
                 }
             } catch (e) {
                 console.error('ストレージ読み込みエラー:', e);
             }
-            return DEFAULT_CARDS.map(c => ({ ...c }));
+            return [];
         }
 
         // データの保存
@@ -1727,13 +1490,13 @@
             renderManageList();
             showToast('カードを削除しました。', 'warn');
         }
-
-        // 初期サンプルデータへ復元
+        // 初期状態（0問）へリセット
         function restoreDefaultCards() {
-            allCards = DEFAULT_CARDS.map(c => ({ ...c }));
+            allCards = [];
             saveCards();
+            applyFilter();
             renderManageList();
-            showToast('初期サンプルデータ（準2級〜1級 単語各1,000問・イディオム各100問）を復元しました。');
+            showToast('登録カードをすべて削除し、問題数を0問にリセットしました。', 'warn');
         }
 
         // 単語管理一覧の描画
@@ -2056,6 +1819,335 @@
                 if (installBtn) installBtn.classList.add('hidden');
             }
         }
-    </script>
-</body>
-</html>
+
+        // === カメラ文字読取（OCR）＆自動問題作成機能 ===
+        let activeMediaStream = null;
+        let currentOcrImageBase64 = '';
+        let currentOcrImageMime = 'image/jpeg';
+        let ocrGeneratedCandidates = [];
+
+        // カメラストリームを起動
+        async function openCameraStream() {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                // getUserMedia非対応環境ではファイル/カメラ入力を直接開く
+                const fileInput = document.getElementById('ocr-image-input');
+                if (fileInput) fileInput.click();
+                return;
+            }
+
+            try {
+                stopCameraStream();
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: { ideal: 'environment' } },
+                    audio: false
+                });
+                activeMediaStream = stream;
+                const videoEl = document.getElementById('camera-video');
+                const liveBox = document.getElementById('camera-live-box');
+                if (videoEl) {
+                    videoEl.srcObject = stream;
+                }
+                if (liveBox) {
+                    liveBox.classList.remove('hidden');
+                }
+            } catch (err) {
+                showToast('カメラへのアクセスが許可されていないか利用できません。下の「端末のカメラ / 写真ライブラリから選択」をお試しください。', 'warn');
+                const fileInput = document.getElementById('ocr-image-input');
+                if (fileInput) fileInput.click();
+            }
+        }
+
+        // カメラストリーム停止
+        function stopCameraStream() {
+            if (activeMediaStream) {
+                activeMediaStream.getTracks().forEach(track => track.stop());
+                activeMediaStream = null;
+            }
+            const videoEl = document.getElementById('camera-video');
+            if (videoEl) {
+                videoEl.srcObject = null;
+            }
+            const liveBox = document.getElementById('camera-live-box');
+            if (liveBox) {
+                liveBox.classList.add('hidden');
+            }
+        }
+
+        // ライブカメラから静止画をキャプチャしてそのまま解析開始
+        function captureCameraFrame() {
+            const videoEl = document.getElementById('camera-video');
+            const canvasEl = document.getElementById('camera-capture-canvas');
+            if (!videoEl || !canvasEl || !videoEl.videoWidth) {
+                showToast('カメラ映像の準備中です。少し待ってから再度お試しください。', 'warn');
+                return;
+            }
+
+            const maxDim = 1600;
+            let w = videoEl.videoWidth;
+            let h = videoEl.videoHeight;
+            if (w > maxDim || h > maxDim) {
+                const ratio = Math.min(maxDim / w, maxDim / h);
+                w = Math.round(w * ratio);
+                h = Math.round(h * ratio);
+            }
+
+            canvasEl.width = w;
+            canvasEl.height = h;
+            const ctx = canvasEl.getContext('2d');
+            ctx.drawImage(videoEl, 0, 0, w, h);
+
+            const dataUrl = canvasEl.toDataURL('image/jpeg', 0.88);
+            stopCameraStream();
+            setOcrPreviewFromDataUrl(dataUrl, 'image/jpeg');
+            analyzeImageAndGenerateCards();
+        }
+
+        // ファイル選択・モバイルカメラ撮影画像の読み込み
+        function handleOcrImageFile(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = () => {
+                const dataUrl = String(reader.result || '');
+                const mime = file.type || 'image/jpeg';
+                setOcrPreviewFromDataUrl(dataUrl, mime);
+                analyzeImageAndGenerateCards();
+            };
+            reader.readAsDataURL(file);
+            event.target.value = '';
+        }
+
+        function setOcrPreviewFromDataUrl(dataUrl, mimeType) {
+            const commaIdx = dataUrl.indexOf(',');
+            currentOcrImageBase64 = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl;
+            currentOcrImageMime = mimeType || 'image/jpeg';
+
+            const previewBox = document.getElementById('ocr-preview-box');
+            const previewImg = document.getElementById('ocr-preview-img');
+            if (previewImg) previewImg.src = dataUrl;
+            if (previewBox) previewBox.classList.remove('hidden');
+        }
+
+        function clearOcrPreview() {
+            currentOcrImageBase64 = '';
+            const previewBox = document.getElementById('ocr-preview-box');
+            const previewImg = document.getElementById('ocr-preview-img');
+            const loadingBox = document.getElementById('ocr-loading-box');
+            if (previewImg) previewImg.removeAttribute('src');
+            if (previewBox) previewBox.classList.add('hidden');
+            if (loadingBox) loadingBox.classList.add('hidden');
+        }
+
+        function clearOcrResults() {
+            ocrGeneratedCandidates = [];
+            const resultsBox = document.getElementById('ocr-results-box');
+            const listEl = document.getElementById('ocr-candidates-list');
+            if (listEl) listEl.innerHTML = '';
+            if (resultsBox) resultsBox.classList.add('hidden');
+        }
+
+        // 指数バックオフ付きGemini API呼び出し
+        async function fetchGeminiWithRetry(url, payload, maxRetries = 4) {
+            let delay = 1000;
+            for (let attempt = 0; attempt <= maxRetries; attempt++) {
+                try {
+                    const res = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (res.ok) {
+                        return await res.json();
+                    }
+                    if (attempt === maxRetries || (res.status !== 429 && res.status < 500)) {
+                        throw new Error(`APIエラー (${res.status})`);
+                    }
+                } catch (err) {
+                    if (attempt === maxRetries) throw err;
+                }
+                await new Promise(resolve => setTimeout(resolve, delay));
+                delay *= 2;
+            }
+        }
+
+        // 画像内の英語テキスト・単語帳を読み取って単語帳カード候補を生成
+        async function analyzeImageAndGenerateCards() {
+            if (!currentOcrImageBase64) {
+                showToast('先にカメラで撮影するか画像を選択してください。', 'warn');
+                return;
+            }
+
+            const defaultLevel = document.getElementById('ocr-default-level')?.value || '2級';
+            const categoryMode = document.getElementById('ocr-default-category')?.value || 'auto';
+            const loadingBox = document.getElementById('ocr-loading-box');
+            const runBtn = document.getElementById('btn-run-ocr');
+
+            if (loadingBox) loadingBox.classList.remove('hidden');
+            if (runBtn) runBtn.disabled = true;
+
+            const promptText = [
+                'あなたは英検（準2級・2級・準1級・1級）対策の英語教材作成アシスタントです。',
+                '添付された画像に写っている英単語・イディオム（熟語）・英文・単語帳のページから、学習用の単語帳問題を作成してください。',
+                'ルール:',
+                '1. 画像内に「英単語＋日本語訳」のペアが写っている場合は、それを正確に抽出してください。',
+                '2. 画像内に英文や長文のみが写っている場合は、英検レベル（' + defaultLevel + '前後）で学習価値の高い重要単語・イディオムを最大15個抽出し、適切な日本語訳と短い例文を作成してください。',
+                '3. 画像内に日本語訳や例文が書かれていない場合は、自然な日本語の意味と短い英語例文を補完してください。',
+                categoryMode === 'auto'
+                    ? '4. category は単一の単語なら "word"、2語以上の熟語・句動詞・慣用表現なら "idiom" にしてください。'
+                    : `4. category はすべて "${categoryMode}" に設定してください。`
+            ].join('\n');
+
+            const payload = {
+                contents: [
+                    {
+                        role: 'user',
+                        parts: [
+                            { text: promptText },
+                            {
+                                inlineData: {
+                                    mimeType: currentOcrImageMime,
+                                    data: currentOcrImageBase64
+                                }
+                            }
+                        ]
+                    }
+                ],
+                generationConfig: {
+                    responseMimeType: 'application/json',
+                    responseSchema: {
+                        type: 'ARRAY',
+                        items: {
+                            type: 'OBJECT',
+                            properties: {
+                                front: { type: 'STRING' },
+                                back: { type: 'STRING' },
+                                note: { type: 'STRING' },
+                                category: { type: 'STRING', enum: ['word', 'idiom'] }
+                            },
+                            required: ['front', 'back', 'note', 'category']
+                        }
+                    }
+                }
+            };
+
+            const apiKey = '';
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            try {
+                const result = await fetchGeminiWithRetry(apiUrl, payload);
+                const rawJson = result?.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
+                const parsed = JSON.parse(rawJson);
+
+                if (!Array.isArray(parsed) || parsed.length === 0) {
+                    showToast('画像から英単語やイディオムを検出できませんでした。文字がはっきり写るように再度撮影してください。', 'warn');
+                    return;
+                }
+
+                ocrGeneratedCandidates = parsed
+                    .filter(item => item && item.front && item.back)
+                    .map((item, idx) => ({
+                        tempId: 'ocr-' + Date.now() + '-' + idx,
+                        level: defaultLevel,
+                        category: categoryMode === 'auto'
+                            ? (item.category === 'idiom' ? 'idiom' : 'word')
+                            : categoryMode,
+                        front: String(item.front).trim(),
+                        back: String(item.back).trim(),
+                        note: String(item.note || '').trim()
+                    }));
+
+                renderOcrCandidates();
+                showToast(`${ocrGeneratedCandidates.length}件の問題候補を自動作成しました！内容を確認して追加してください。`);
+            } catch (err) {
+                console.error('OCR解析エラー:', err);
+                showToast('画像の文字読み取り中にエラーが発生しました。通信環境や画像を確認して再度お試しください。', 'warn');
+            } finally {
+                if (loadingBox) loadingBox.classList.add('hidden');
+                if (runBtn) runBtn.disabled = false;
+            }
+        }
+
+        // 抽出された問題候補リストの描画
+        function renderOcrCandidates() {
+            const resultsBox = document.getElementById('ocr-results-box');
+            const titleEl = document.getElementById('ocr-results-title');
+            const listEl = document.getElementById('ocr-candidates-list');
+            if (!resultsBox || !listEl) return;
+
+            if (ocrGeneratedCandidates.length === 0) {
+                resultsBox.classList.add('hidden');
+                listEl.innerHTML = '';
+                return;
+            }
+
+            resultsBox.classList.remove('hidden');
+            if (titleEl) {
+                titleEl.textContent = `自動作成された問題候補（${ocrGeneratedCandidates.length}件）`;
+            }
+
+            listEl.innerHTML = ocrGeneratedCandidates.map((item, index) => `
+                <div class="rounded-xl bg-white border border-slate-200 p-3.5 space-y-2.5 shadow-2xs">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <select onchange="updateOcrCandidate(${index}, 'level', this.value)" class="rounded-lg border border-slate-300 px-2 py-1 text-xs font-semibold bg-white">
+                                <option value="準2級" ${item.level === '準2級' ? 'selected' : ''}>準2級</option>
+                                <option value="2級" ${item.level === '2級' ? 'selected' : ''}>2級</option>
+                                <option value="準1級" ${item.level === '準1級' ? 'selected' : ''}>準1級</option>
+                                <option value="1級" ${item.level === '1級' ? 'selected' : ''}>1級</option>
+                            </select>
+                            <select onchange="updateOcrCandidate(${index}, 'category', this.value)" class="rounded-lg border border-slate-300 px-2 py-1 text-xs font-semibold bg-white">
+                                <option value="word" ${item.category === 'word' ? 'selected' : ''}>単語</option>
+                                <option value="idiom" ${item.category === 'idiom' ? 'selected' : ''}>イディオム</option>
+                            </select>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="addSingleOcrCandidate(${index})" class="px-3 py-1 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition">
+                                この1件を追加
+                            </button>
+                            <button type="button" onclick="removeOcrCandidate(${index})" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-xs font-semibold hover:bg-rose-50 hover:text-rose-600 transition">
+                                除外
+                            </button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <input type="text" value="${escapeHTML(item.front)}" oninput="updateOcrCandidate(${index}, 'front', this.value)" placeholder="英単語・イディオム" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs sm:text-sm font-bold text-slate-900">
+                        <input type="text" value="${escapeHTML(item.back)}" oninput="updateOcrCandidate(${index}, 'back', this.value)" placeholder="日本語の意味" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs sm:text-sm text-slate-700">
+                    </div>
+                    <input type="text" value="${escapeHTML(item.note)}" oninput="updateOcrCandidate(${index}, 'note', this.value)" placeholder="例文・メモ" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-600">
+                </div>
+            `).join('');
+        }
+
+        function updateOcrCandidate(index, field, value) {
+            if (!ocrGeneratedCandidates[index]) return;
+            ocrGeneratedCandidates[index][field] = value;
+        }
+
+        function removeOcrCandidate(index) {
+            ocrGeneratedCandidates.splice(index, 1);
+            renderOcrCandidates();
+        }
+
+        function addSingleOcrCandidate(index) {
+            const item = ocrGeneratedCandidates[index];
+            if (!item || !item.front.trim() || !item.back.trim()) {
+                showToast('表面と裏面の両方を入力してください。', 'warn');
+                return;
+            }
+
+            allCards.unshift({
+                id: 'ocr-card-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                level: item.level,
+                category: item.category,
+                front: item.front.trim(),
+                back: item.back.trim(),
+                note: item.note.trim(),
+                learned: false
+            });
+            saveCards();
+            ocrGeneratedCandidates.splice(index, 1);
+            renderOcrCandidates();
+            renderManageList();
+            showToast(`「${item.front.trim()}」を単語帳に追加しました。`);
+        }
